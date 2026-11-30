@@ -1,4 +1,5 @@
 <script lang="ts">
+	import KnowledgeBundlePicker from '$lib/components/KnowledgeBundlePicker.svelte';
 	import Brand from '$lib/Brand.svelte';
 	import ChatAvatar from '$lib/ChatAvatar.svelte';
 	import { onMount, onDestroy, tick, untrack } from 'svelte';
@@ -32,6 +33,7 @@
 		const incomingSessions = data.sessions;
 		untrack(() => {
 			if (!busy && incoming?.id !== session?.id) {
+				showBundles = !incoming;
 				session = incoming;
 				sessions = incomingSessions;
 				draft = '';
@@ -59,6 +61,21 @@
 					transcript.clientHeight <
 				80;
 	}
+	let showBundles = $state(untrack(() => !data.session));
+	const selectedBundle = $derived(
+		data.bundles.find((b) => b.id === session?.knowledgeBundleId),
+	);
+	async function startBundle(id: string, goal: string) {
+		if (busy) return;
+		const created = await newChat(false, id, goal);
+		if (!created || session?.knowledgeBundleId !== id) return;
+		showBundles = false;
+		showLibrary = false;
+		draft =
+			goal.trim() ||
+			'Help me begin this knowledge bundle. Find a useful starting point and teach me step by step.';
+		if (configured) await send();
+	}
 	let showProfile = $state(false);
 	let showLibrary = $state(false);
 	const boundPlan = $derived(
@@ -73,6 +90,7 @@
 	);
 	async function studyIrmo(message: string) {
 		if (busy || session?.pending) return;
+		if (session?.knowledgeBundleId && !(await newChat(false))) return;
 		draft = message;
 		showLibrary = false;
 		await tick();
@@ -134,6 +152,8 @@
 		if (new URL(location.href).searchParams.has('planning'))
 			draft =
 				'Use the course planning skill to create or update and save my learning plan. Preserve my background, goals and original evidence; define lesson sources, scope, prerequisites, objectives, assessment and mastery criteria. Save it with save_learning_checkpoint.';
+		else if (session?.knowledgeBundleId && !session.messages.length)
+			draft = session.learner.goal;
 		else if (session?.lessonContext && !session.messages.length)
 			draft =
 				'Start my bound lesson using my saved plan and learner background. Load the teaching skill and begin with the next useful task.';
@@ -159,17 +179,27 @@
 		if (!response.ok) throw new Error(result.message ?? 'Please try again.');
 		return result;
 	}
-	async function newChat(clearDraft = true) {
+	async function newChat(
+		clearDraft = true,
+		knowledgeBundleId?: string,
+		goal?: string,
+	) {
 		if (busy) return;
 		if (clearDraft) draft = '';
 		busy = true;
 		try {
-			session = await api('/api/math/sessions', {});
+			const created = await api(
+				'/api/math/sessions',
+				knowledgeBundleId ? { knowledgeBundleId, goal } : {},
+			);
+			session = created;
+			showBundles = false;
 			sessions = [
 				{
 					id: session!.id,
 					title: session!.title,
 					updatedAt: session!.updatedAt,
+					knowledgeBundleId: session!.knowledgeBundleId,
 				},
 				...sessions,
 			];
@@ -179,8 +209,10 @@
 				shallow: true,
 				reset: false,
 			});
+			return true;
 		} catch (e) {
 			notice = (e as Error).message;
+			return false;
 		} finally {
 			busy = false;
 		}
@@ -189,6 +221,7 @@
 		if (busy) return;
 		try {
 			session = await api(`/api/math/sessions/${id}`);
+			showBundles = false;
 			draft = '';
 			notice = '';
 			await goto(`/math?session=${id}`, {
@@ -302,6 +335,7 @@
 					id: session!.id,
 					title: session!.title,
 					updatedAt: session!.updatedAt,
+					knowledgeBundleId: session!.knowledgeBundleId,
 				},
 				...sessions.filter((s) => s.id !== id),
 			];
@@ -337,6 +371,14 @@
 			disabled={busy}
 			class="w-full"><Plus class="size-4" /> New conversation</Button
 		>
+		<Button
+			variant="outline"
+			onclick={() => {
+				showBundles = true;
+				showLibrary = false;
+			}}
+			disabled={busy}><BookOpen class="size-4" />Study bundles</Button
+		>
 		<Button variant="outline" href="/math/plans">Learning plans</Button>
 		<p class="sidebar-label">YOUR CONVERSATIONS</p>
 		<nav aria-label="Math conversations" class="math-conversations">
@@ -344,7 +386,13 @@
 					class:chosen={session?.id === item.id}
 					disabled={busy}
 					onclick={() => selectChat(item.id)}
-					><BookOpen class="size-4" /><span>{item.title}</span></button
+					><BookOpen class="size-4" /><span
+						>{item.title}{#if item.knowledgeBundleId}<small
+								class="conversation-bundle"
+								>{data.bundles.find((b) => b.id === item.knowledgeBundleId)
+									?.title}</small
+							>{/if}</span
+					></button
 				>{/each}
 			{#if !sessions.length}<p class="empty-conversations">
 					Your conversations will appear here.
@@ -360,7 +408,12 @@
 		<header class="math-header">
 			<div>
 				<span class="eyebrow">YOUR MATH SPACE</span>
-				<h1>{session?.lessonContext ? session.title : 'Math'}</h1>
+				<h1>
+					{showBundles
+						? 'Study bundles'
+						: (selectedBundle?.title ??
+							(session?.lessonContext ? session.title : 'Math'))}
+				</h1>
 				{#if session?.lessonContext}<a
 						href={`/math/plans?owner=${session.lessonContext.ownerSessionId}&plan=${encodeURIComponent(session.lessonContext.planId)}`}
 						>← Back to learning plan</a
@@ -369,9 +422,20 @@
 			<div class="math-connection">
 				<Button
 					variant="outline"
+					disabled={busy}
+					aria-expanded={showBundles}
+					onclick={() => {
+						showBundles = !showBundles;
+						showLibrary = false;
+					}}><BookOpen class="size-4" />Study bundles</Button
+				>
+				<Button
+					variant="outline"
 					aria-expanded={showLibrary}
-					onclick={() => (showLibrary = !showLibrary)}
-					><BookOpen class="size-4" /> IrMO papers</Button
+					onclick={() => {
+						showLibrary = !showLibrary;
+						showBundles = false;
+					}}><BookOpen class="size-4" /> IrMO papers</Button
 				>
 				<span class:connected={configured}
 					>{configured ? 'Coach connected' : 'Connect your coach'}</span
@@ -403,7 +467,15 @@
 		<div class="math-workspace">
 			<section class="chat-column" aria-label="Math study chat">
 				<!-- Browsing preserves the current conversation and any unfinished turn. -->
-				{#if showLibrary}
+				{#if showBundles}
+					<KnowledgeBundlePicker
+						bundles={data.bundles}
+						disabled={busy}
+						onStudy={startBundle}
+						onClose={session ? () => (showBundles = false) : undefined}
+					/>
+					{#if notice}<p role="alert" class="math-notice">{notice}</p>{/if}
+				{:else if showLibrary}
 					<IrmoLibrary
 						library={data.irmo}
 						disabled={busy || !!session?.pending || !configured}
@@ -442,6 +514,19 @@
 												'Begin my bound lesson. Load teaching, use my saved plan and background, and start with the next useful task.',
 											)}>Begin lesson</Button
 									>
+								{:else if selectedBundle}
+									<span class="eyebrow">YOUR CHOSEN MATERIAL</span>
+									<h2>{selectedBundle.title}</h2>
+									<p>{selectedBundle.description}</p>
+									<p>{selectedBundle.scope}</p>
+									<Button
+										disabled={busy || !configured || !!session?.pending}
+										onclick={() =>
+											send(
+												draft ||
+													'Help me begin this knowledge bundle. Teach me conversationally, adapting to what I understand.',
+											)}>Begin studying</Button
+									>
 								{:else}<span class="eyebrow"
 										>AOPS · IRISH MATHEMATICAL OLYMPIAD</span
 									>
@@ -451,7 +536,7 @@
 										We’ll get to know what you know and build from there.
 									</p>{/if}
 							</div>
-							{#if !boundLesson}<button
+							{#if !boundLesson && !selectedBundle}<button
 									class="irmo-welcome"
 									onclick={() => (showLibrary = true)}
 									><BookOpen class="size-4" /><span
@@ -614,7 +699,7 @@
 				{/if}
 				<MathCoursePlans
 					plans={session?.learner.coursePlans}
-					showPlanning={!session?.lessonContext}
+					showPlanning={!session?.lessonContext && !session?.knowledgeBundleId}
 					onLesson={openLesson}
 					disabled={busy || !!session?.pending || !configured}
 					onStudy={(message) => {
@@ -672,6 +757,12 @@
 </div>
 
 <style>
+	.conversation-bundle {
+		display: block;
+		font-size: 0.65rem;
+		color: var(--math-muted-foreground);
+		margin-top: 0.2rem;
+	}
 	.irmo-welcome {
 		display: flex;
 		align-items: center;

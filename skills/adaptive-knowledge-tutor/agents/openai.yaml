@@ -1,0 +1,4 @@
+interface:
+  display_name: "Adaptive Knowledge Tutor"
+  short_description: "Teach any knowledge base at the student's pace"
+  default_prompt: "Use $adaptive-knowledge-tutor to teach me from this knowledge base, briefly reviewing what I understand and spending more time on my gaps."

@@ -12,7 +12,7 @@ function escape(s: string) {
 function safeLink(href: string) {
 	return (
 		/^https?:\/\//i.test(href) ||
-		/^\/api\/math\/library\/[\w/.-]+\.png$/.test(href)
+		/^\/api\/math\/(?:library|knowledge)\/[\w/.-]+\.png$/.test(href)
 	);
 }
 const md = new Marked({
@@ -29,7 +29,7 @@ const md = new Marked({
 				: label;
 		},
 		image({ href, text }) {
-			return /^\/api\/math\/library\/[\w/-]+\.png$/.test(href)
+			return /^\/api\/math\/(?:library|knowledge)\/[\w/-]+\.png$/.test(href)
 				? `<img src="${escape(href)}" alt="${escape(text)}" loading="lazy" />`
 				: escape(text);
 		},

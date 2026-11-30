@@ -1,3 +1,4 @@
+import { listKnowledgeBundles } from '$lib/server/math/knowledge';
 import { irmoBrowse } from '$lib/server/math/irmo';
 import { configured } from '$lib/server/agent';
 import { publicSettings } from '$lib/server/providers-store';
@@ -13,6 +14,7 @@ export async function load({ url }) {
 	try {
 		return {
 			sessions,
+			bundles: await listKnowledgeBundles(),
 			irmo: await irmoBrowse(),
 			session: id ? await getMathSession(id) : null,
 			aiConfigured: configured(),

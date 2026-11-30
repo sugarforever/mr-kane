@@ -1,0 +1,15 @@
+{
+  "id": "irmo-number-theory",
+  "title": "IrMO Number Theory",
+  "description": "Explore divisibility, remainders and proof techniques for olympiad preparation.",
+  "scope": "Local study guide and teaching map, with external Project PEN references.",
+  "kind": "study-guide",
+  "index": "index.md",
+  "files": [
+    "index.md",
+    "number-theory.md",
+    "teaching-map.md"
+  ],
+  "attribution": "IrMO resource links and original editorial teaching guidance.",
+  "source": "docs/irmo/knowledge-base/number-theory.md"
+}

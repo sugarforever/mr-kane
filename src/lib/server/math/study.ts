@@ -4,6 +4,9 @@ import type { MathSession, Learner } from '$lib/math';
 import { StudyError } from '../learning/study';
 import { createStudy } from '../learning/study';
 import { mathAgent } from './agent';
+import { createKnowledgeAgent } from './knowledge-agent';
+import { getKnowledgeBundle } from './knowledge';
+import { modelFor } from '../providers-models';
 import { consolidateMathProfile, lessonIsComplete } from './profile';
 import { validateCourseUpdate } from './course-validation';
 import {
@@ -19,6 +22,17 @@ const study = createStudy({
 	operation: 'math-chat',
 	replyFormat: 'markdown',
 	agent: mathAgent,
+	agentForSession: (session) =>
+		session.knowledgeBundleId
+			? {
+					...createKnowledgeAgent(session.knowledgeBundleId),
+					createTools: ({ connection }) =>
+						createKnowledgeAgent(
+							session.knowledgeBundleId!,
+							modelFor(connection).input.includes('image'),
+						).createTools({ connection, requestId: '' }),
+				}
+			: mathAgent,
 	emptyLearner,
 	answerSchema: mathAnswerSchema,
 	validateLearner: validateCourseUpdate,
@@ -32,7 +46,35 @@ const study = createStudy({
 		isComplete: lessonIsComplete,
 	},
 });
-export const createMathSession = study.createSession;
+export async function createMathSession(
+	initial?: NonNullable<Parameters<typeof study.createSession>[0]> & {
+		goal?: string;
+	},
+) {
+	const { goal, ...sessionInput } = initial ?? {};
+	if (initial?.knowledgeBundleId) {
+		if (initial.lessonContext)
+			throw new StudyError(
+				400,
+				'Choose a bundle outside an existing course lesson.',
+			);
+		let bundle;
+		try {
+			bundle = await getKnowledgeBundle(initial.knowledgeBundleId);
+		} catch {
+			throw new StudyError(400, 'Choose an available knowledge bundle.');
+		}
+		return study.createSession({
+			...sessionInput,
+			learner: {
+				...(initial.learner ?? emptyLearner()),
+				...(goal?.trim() ? { goal: goal.trim() } : {}),
+			},
+			title: initial.title ?? bundle.title,
+		});
+	}
+	return study.createSession(sessionInput);
+}
 export const listMathSessions = study.listSessions;
 export const getMathSession = async (id: string) =>
 	hydrateLesson(await study.getSession(id));
@@ -147,7 +189,10 @@ export async function mathPlanWorkspace() {
 				plan,
 			})),
 		);
-	return { plans, planningSessionId: owners[0]?.id ?? null };
+	return {
+		plans,
+		planningSessionId: owners.find((s) => !s.knowledgeBundleId)?.id ?? null,
+	};
 }
 export async function listMathPlans(): Promise<MathPlanEntry[]> {
 	return (await mathPlanWorkspace()).plans;

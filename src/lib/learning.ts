@@ -17,6 +17,7 @@ export type LessonContext = {
 };
 export type StudySession<Learner> = {
 	lessonContext?: LessonContext;
+	knowledgeBundleId?: string;
 	/** Derived read-only state for a unit removed from its source plan. */
 	lessonUnavailable?: boolean;
 	lessonSessions?: Record<string, string>;
@@ -30,5 +31,5 @@ export type StudySession<Learner> = {
 };
 export type StudySummary = Pick<
 	StudySession<unknown>,
-	'id' | 'title' | 'updatedAt'
+	'id' | 'title' | 'updatedAt' | 'knowledgeBundleId'
 >;
