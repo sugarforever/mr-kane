@@ -1,6 +1,7 @@
 import { readFile, readdir, realpath } from 'node:fs/promises';
 import { resolve, join, sep } from 'node:path';
 import { z } from 'zod';
+import { knowledgeHeadings } from '$lib/knowledge-markdown';
 import type { KnowledgeBundle } from '$lib/knowledge';
 
 const root = resolve('knowledge');
@@ -93,5 +94,37 @@ export async function readKnowledgePassage(
 		totalLines: lines.length,
 		nextLine: endLine < lines.length ? endLine + 1 : null,
 		content,
+	};
+}
+
+export async function readKnowledgeDocument(id: string, file: string) {
+	const manifest = await getKnowledgeBundle(id);
+	if (!manifest.files.includes(file))
+		throw new Error('Document is outside this knowledge bundle.');
+	const content = await readFile(await packagePath(id, file), 'utf8');
+	const headings = knowledgeHeadings(content);
+	return {
+		file,
+		title: headings.find((h) => h.level === 1)?.title ?? file,
+		content,
+		headings,
+	};
+}
+export async function knowledgeContents(id: string) {
+	const manifest = await getKnowledgeBundle(id);
+	const entries = await Promise.all(
+		manifest.files.map(async (file) => {
+			const content = await readFile(await packagePath(id, file), 'utf8');
+			return { file, title: content.match(/^# (.+)$/m)?.[1] ?? file };
+		}),
+	);
+	return {
+		id: manifest.id,
+		title: manifest.title,
+		description: manifest.description,
+		scope: manifest.scope,
+		index: manifest.index,
+		attribution: manifest.attribution,
+		entries,
 	};
 }

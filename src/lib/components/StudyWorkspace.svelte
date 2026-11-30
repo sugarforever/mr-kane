@@ -30,6 +30,9 @@
 		classroom = false,
 	}: { data: StudyPageData; classroom?: boolean } = $props();
 	const basePath = $derived(classroom ? '/classroom' : '/math');
+	let readingFile = $state(
+		untrack(() => data.readingDocument?.file ?? 'index.md'),
+	);
 	let session: MathSession | null = $state(untrack(() => data.session));
 	let sessions: MathSummary[] = $state(untrack(() => data.sessions));
 	let configured = $state(untrack(() => data.aiConfigured));
@@ -39,6 +42,7 @@
 		untrack(() => {
 			if (!busy && incoming?.id !== session?.id) {
 				showBundles = classroom && !incoming;
+				readingFile = data.readingDocument?.file ?? 'index.md';
 				session = incoming;
 				sessions = incomingSessions;
 				draft =
@@ -73,17 +77,7 @@
 	const selectedBundle = $derived(
 		data.bundles.find((b) => b.id === session?.knowledgeBundleId),
 	);
-	async function startBundle(id: string, goal: string) {
-		if (busy) return;
-		const created = await newChat(false, id, goal);
-		if (!created || session?.knowledgeBundleId !== id) return;
-		showBundles = false;
-		showLibrary = false;
-		draft =
-			goal.trim() ||
-			'Help me begin this knowledge bundle. Find a useful starting point and teach me step by step.';
-		if (configured) await send();
-	}
+
 	let showProfile = $state(false);
 	let showLibrary = $state(false);
 	const boundPlan = $derived(
@@ -160,6 +154,8 @@
 		if (new URL(location.href).searchParams.has('planning'))
 			draft =
 				'Use the course planning skill to create or update and save my learning plan. Preserve my background, goals and original evidence; define lesson sources, scope, prerequisites, objectives, assessment and mastery criteria. Save it with save_learning_checkpoint.';
+		else if (classroom && data.readingDocument && !session?.pending)
+			draft = `Help me understand ${data.readingDocument.title} (${data.readingDocument.file}) from this bundle.${session?.learner.goal ? ` My goal: ${session.learner.goal}` : ''}`;
 		else if (session?.knowledgeBundleId && !session.messages.length)
 			draft = session.learner.goal;
 		else if (session?.lessonContext && !session.messages.length)
@@ -187,13 +183,9 @@
 		if (!response.ok) throw new Error(result.message ?? 'Please try again.');
 		return result;
 	}
-	async function newChat(
-		clearDraft = true,
-		knowledgeBundleId?: string,
-		goal?: string,
-	) {
+	async function newChat(clearDraft = true) {
 		if (busy) return;
-		if (classroom && !knowledgeBundleId) {
+		if (classroom) {
 			await goto('/classroom');
 			session = null;
 			showBundles = true;
@@ -205,10 +197,7 @@
 		if (clearDraft) draft = '';
 		busy = true;
 		try {
-			const created = await api(
-				'/api/math/sessions',
-				knowledgeBundleId ? { knowledgeBundleId, goal } : {},
-			);
+			const created = await api('/api/math/sessions', {});
 			session = created;
 			showBundles = false;
 			sessions = [
@@ -239,6 +228,7 @@
 		try {
 			session = await api(`/api/math/sessions/${id}`);
 			showBundles = false;
+			readingFile = 'index.md';
 			draft =
 				session?.knowledgeBundleId && !session.messages.length
 					? session.learner.goal
@@ -448,6 +438,11 @@
 					>{/if}
 			</div>
 			<div class="math-connection">
+				{#if classroom && selectedBundle && session}<Button
+						variant="outline"
+						href={`/classroom/${selectedBundle.id}?${new URLSearchParams({ session: session.id, file: readingFile })}`}
+						disabled={busy}><BookOpen class="size-4" />Read original</Button
+					>{/if}
 				<Button
 					variant="outline"
 					href="/classroom"
@@ -507,7 +502,6 @@
 					<KnowledgeBundlePicker
 						bundles={data.bundles}
 						disabled={busy}
-						onStudy={startBundle}
 						onClose={session ? () => (showBundles = false) : undefined}
 					/>
 					{#if notice}<p role="alert" class="math-notice">{notice}</p>{/if}

@@ -2,6 +2,12 @@
 
 A learning companion built with SvelteKit, Pi Durable, and pi-ai. Practise Irish, Spanish, English or Japanese through writing and reading aloud, or study math through an adaptive AoPS conversation.
 
+## Classroom: read or learn with a coach
+
+Open **Classroom** or visit `/classroom` to choose a knowledge bundle. **Open bundle** goes to `/classroom/[bundle]`, showing the contents, complete original Markdown, section links and expandable source-page scans. Readers can download each original Markdown document. Reading requires neither a model connection nor a conversation.
+
+**Chat with coach** starts or resumes adaptive tutoring for the selected bundle and carries the current document into the conversation. **Read original** returns to that document. The IrMO Number Theory package contains a local guide and teaching map with external references; it does not mirror Project PEN's full archive.
+
 ## Math study
 
 Open **Math** from the main navigation, or visit `/math`. Math currently uses **The Art of Problem Solving, Volume 1: The Basics** and **Volume 2: And Beyond**. The complete study skill, 56 chapter Markdown documents, section catalog and source images are included uncompressed in `skills/aops-study/`; no Downloads folder or personal skill installation is required.
