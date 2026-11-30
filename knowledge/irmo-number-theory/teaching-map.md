@@ -15,4 +15,3 @@ Original editorial teaching guidance; examples created during coaching must be l
 Important qualifications: a square may be zero; the coprime-factor square rule here concerns positive integers. From a dividing N and b dividing N, infer ab dividing N when gcd(a,b)=1. Avoid presenting this as true for arbitrary a,b. A prime dividing a square divides its base.
 
 Sources: [official number theory page](https://www.irmo.ie/number_theory.html), linking to [Project PEN](https://projectpen.wordpress.com/all-issues/). The sequence above is editorial guidance, not a claim that IrMO publishes six matching handouts.
-
