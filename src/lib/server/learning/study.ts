@@ -45,6 +45,7 @@ export type StudyConfig<Learner> = {
 	operation: string;
 	replyFormat?: 'markdown';
 	agent: AgentDefinition;
+	agentForSession?: (session: StudySession<Learner>) => AgentDefinition;
 	emptyLearner: () => Learner;
 	answerSchema: z.ZodType<{
 		reply: string;
@@ -249,7 +250,9 @@ export function createStudy<Learner>(config: StudyConfig<Learner>) {
 		return record;
 	}
 	async function createSession(
-		initial?: Pick<Session, 'learner' | 'lessonContext' | 'title'>,
+		initial?: Partial<
+			Pick<Session, 'learner' | 'lessonContext' | 'title' | 'knowledgeBundleId'>
+		>,
 	): Promise<Session> {
 		await readIndex();
 		const session: Session = {
@@ -312,7 +315,12 @@ export function createStudy<Learner>(config: StudyConfig<Learner>) {
 		);
 		return sessions
 			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-			.map(({ id, title, updatedAt }) => ({ id, title, updatedAt }));
+			.map(({ id, title, updatedAt, knowledgeBundleId }) => ({
+				id,
+				title,
+				updatedAt,
+				...(knowledgeBundleId ? { knowledgeBundleId } : {}),
+			}));
 	}
 	async function hasRequest(requestId: string) {
 		return !!(await readIndex()).requests[requestId];
@@ -392,14 +400,15 @@ export function createStudy<Learner>(config: StudyConfig<Learner>) {
 					'Start a new conversation to continue studying.',
 				);
 			await reserveRequest(sessionId, input.requestId, input.message);
+			const sessionAgent = config.agentForSession?.(session) ?? config.agent;
 			const turnAgent: AgentDefinition = !config.checkpoint
-				? config.agent
+				? sessionAgent
 				: {
-						...config.agent,
+						...sessionAgent,
 						loadPrompt: async () =>
-							`${await config.agent.loadPrompt()}${session.lessonContext ? `\n\nBOUND LESSON\n${JSON.stringify(session.lessonContext)}\nStay within this lesson. Load teaching on entry, use the supplied learner and plan, resume outstanding work and retain assistance levels. Save progress with save_learning_checkpoint. Do not change other lessons or learner facts from this bound conversation.` : ''}`,
+							`${await sessionAgent.loadPrompt()}${session.lessonContext ? `\n\nBOUND LESSON\n${JSON.stringify(session.lessonContext)}\nStay within this lesson. Load teaching on entry, use the supplied learner and plan, resume outstanding work and retain assistance levels. Save progress with save_learning_checkpoint. Do not change other lessons or learner facts from this bound conversation.` : ''}`,
 						createTools: (toolContext) => [
-							...config.agent.createTools(toolContext),
+							...sessionAgent.createTools(toolContext),
 							...(config.checkpoint!.saveSchema
 								? [
 										defineTool({
@@ -570,6 +579,9 @@ export function createStudy<Learner>(config: StudyConfig<Learner>) {
 					operation: config.operation,
 					data: {
 						learner: session.learner,
+						...(session.knowledgeBundleId
+							? { knowledgeBundleId: session.knowledgeBundleId }
+							: {}),
 						lessonContext: session.lessonContext ?? null,
 						...(config.checkpoint
 							? { profileUpdate: session.profileUpdate ?? null }
@@ -668,7 +680,7 @@ export function createStudy<Learner>(config: StudyConfig<Learner>) {
 				);
 			} else {
 				const snapshot = JSON.parse(turn.snapshot) as AgentSnapshot;
-				if (snapshot.agentId !== config.agent.id)
+				if (snapshot.agentId !== turnAgent.id)
 					throw new StudyError(
 						409,
 						'This request belongs to a different agent.',

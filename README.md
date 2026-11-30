@@ -126,7 +126,7 @@ npm run build
 HOST=127.0.0.1 ORIGIN=http://127.0.0.1:3000 npm start
 ```
 
-The Node adapter produces `build/`. Run it from the repository root so the bundled skills are available at `skills/language-coach/` and `skills/aops-study/`. Keep the entire uncompressed `skills/` directory alongside the build when packaging. `.env` is optional and is loaded by the dev/start commands; production environment variables also work.
+The Node adapter produces `build/`. Run it from the repository root so the bundled skills are available at `skills/language-coach/` and `skills/aops-study/`. Keep the entire uncompressed `skills/` and `knowledge/` directories alongside the build when packaging. Study bundles are discovered from `knowledge/*/package.json`; their teaching behavior comes from `skills/adaptive-knowledge-tutor/`. See [knowledge package documentation](knowledge/README.md) for adding packages. `.env` is optional and is loaded by the dev/start commands; production environment variables also work.
 
 Tests cover request limits and origin checks, input/output validation, writing history, audio persistence, connection isolation, secret redaction, model discovery, the real Pi wire path, persisted result replay, and upstream Codex device authentication/refresh with synthetic external responses.
 
