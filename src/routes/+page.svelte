@@ -490,6 +490,9 @@
 				><Icons.Menu size={22} /></summary
 			>
 			<div>
+				<Button variant="ghost" href="/classroom" disabled={busy || micBusy}
+					><Icons.BookOpen />Classroom</Button
+				>
 				<Button variant="ghost" href="/math" disabled={busy || micBusy}
 					><Icons.Calculator />Math</Button
 				>
@@ -510,6 +513,10 @@
 		</details>
 		<div class="sidebar-caption">MY LEARNING SPACE</div>
 		<nav aria-label="Main navigation">
+			<Button variant="ghost" href="/classroom" disabled={busy || micBusy}
+				><span class="nav-icon"><Icons.BookOpen class="size-4" /></span
+				>Classroom</Button
+			>
 			<Button variant="ghost" href="/math" disabled={micBusy || busy}
 				><span class="nav-icon"><Icons.Calculator class="size-4" /></span
 				>Math</Button
