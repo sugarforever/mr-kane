@@ -1,6 +1,15 @@
 import { lexer, type Tokens } from 'marked';
 import { renderMathMarkdown } from './math-markdown';
-import { classroomDocumentUrl } from './knowledge';
+import { classroomDocumentUrl, isIrmo2009Problem } from './knowledge';
+
+export const knowledgeExtractionFormId = 'knowledge-extraction';
+
+function problemExtractionButton(id: string, depth: number) {
+	if (depth !== 3 || !id.startsWith('problem-')) return;
+	const problem = id.slice('problem-'.length);
+	if (!isIrmo2009Problem(problem)) return;
+	return `<button type="submit" form="${knowledgeExtractionFormId}" name="problem" value="${problem}" aria-label="Extract concepts and methods for Problem ${problem}">Extract concepts and methods</button>`;
+}
 
 export function knowledgeHeadings(content: string) {
 	const seen = new Map<string, number>();
@@ -27,6 +36,7 @@ export function renderKnowledgeMarkdown(
 	file: string,
 	files: string[],
 	sessionId?: string | null,
+	problemExtraction = false,
 ) {
 	const linked = content.replace(/\]\(([^)]+)\)/g, (match, href: string) => {
 		if (/^(?:https?:|#)/i.test(href)) return match;
@@ -47,5 +57,8 @@ export function renderKnowledgeMarkdown(
 	return renderMathMarkdown(linked, {
 		headingIds: knowledgeHeadings(content).map((h) => h.id),
 		sourceDetails: true,
+		trustedHeadingAction: problemExtraction
+			? problemExtractionButton
+			: undefined,
 	});
 }

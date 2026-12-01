@@ -19,7 +19,12 @@ function safeLink(href: string) {
 		/^\/api\/math\/(?:library|knowledge)\/[\w/.-]+\.png$/.test(href)
 	);
 }
-type MarkdownOptions = { headingIds?: string[]; sourceDetails?: boolean };
+type MarkdownOptions = {
+	headingIds?: string[];
+	sourceDetails?: boolean;
+	/** App-authored markup to place beside a heading. */
+	trustedHeadingAction?: (id: string, depth: number) => string | undefined;
+};
 function markdown(options: MarkdownOptions = {}) {
 	let headingIndex = 0;
 	return new Marked({
@@ -40,7 +45,11 @@ function markdown(options: MarkdownOptions = {}) {
 			},
 			heading({ tokens, depth }) {
 				const id = options.headingIds?.[headingIndex++];
-				return `<h${depth}${id ? ` id="${escape(id)}"` : ''}>${this.parser.parseInline(tokens)}</h${depth}>\n`;
+				const heading = `<h${depth}${id ? ` id="${escape(id)}"` : ''}>${this.parser.parseInline(tokens)}</h${depth}>`;
+				const action = id && options.trustedHeadingAction?.(id, depth);
+				return action
+					? `<div class="knowledge-heading-row">${heading}${action}</div>\n`
+					: `${heading}\n`;
 			},
 			link({ href, tokens }) {
 				const label = this.parser.parseInline(tokens);

@@ -213,7 +213,14 @@ it('shows a linked IrMO 2009 guide on the bundle home and an extraction button o
 		const body = await read(`2000-2009/${page}`);
 		expect(body).toContain('Extract concepts and methods');
 		expect(body).toContain('action="?/extract"');
-		expect(body).toContain('id="problem-3"');
+		const controls = [
+			...body.matchAll(
+				/id="problem-(\d+)">Problem \1<\/h3>\s*<button[^>]*name="problem" value="\1"/g,
+			),
+		];
+		expect(controls.map((match) => Number(match[1]))).toEqual([
+			1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+		]);
 	}
 	expect(await read('2000-2009/2008')).not.toContain(
 		'Extract concepts and methods',
@@ -225,13 +232,14 @@ it('prefills a source-grounded extraction request in the existing bundle chat', 
 	vi.stubEnv('MR_KANE_DATA_DIR', dir);
 	const bundle = 'irmo-past-papers';
 	const session = await createMathSession({ knowledgeBundleId: bundle });
-	const post = (page: string, search: string) => {
+	const post = (page: string, search: string, problem?: string) => {
 		const event = at(bundle, page, search);
 		return {
 			...event,
 			request: new Request(event.url, {
 				method: 'POST',
 				headers: { origin: event.url.origin },
+				body: new URLSearchParams(problem === undefined ? {} : { problem }),
 			}),
 		};
 	};
@@ -254,6 +262,24 @@ it('prefills a source-grounded extraction request in the existing bundle chat', 
 	expect(chat.readingPrompt).toContain('Official solution methods');
 	expect(chat.readingPrompt).toContain('Coach-derived methods');
 	expect(chat.readingPrompt).toContain('#problem-<number>');
+	const scopedDestination = `${destination}&problem=3`;
+	await expect(
+		actions.extract(
+			post('2000-2009/2009', `?/extract&session=${session.id}`, '3'),
+		),
+	).rejects.toMatchObject({ status: 303, location: scopedDestination });
+	const scoped = await loadStudyPage(
+		new URL(scopedDestination, 'http://localhost'),
+		true,
+	);
+	expect(scoped.session?.id).toBe(session.id);
+	expect(scoped.readingPrompt).toContain('Problem 3 only');
+	expect(scoped.readingPrompt).toContain('/2009-solutions#problem-3');
+	expect(scoped.readingPrompt).toContain('/2009#problem-3');
+	expect(scoped.readingPrompt).not.toContain('representative problems');
+	await expect(
+		actions.extract(post('2000-2009/2009', '?/extract', '11')),
+	).rejects.toMatchObject({ status: 400 });
 	const normalChat = new URL(destination, 'http://localhost');
 	normalChat.searchParams.delete('intent');
 	expect((await loadStudyPage(normalChat, true)).readingPrompt).toBeNull();

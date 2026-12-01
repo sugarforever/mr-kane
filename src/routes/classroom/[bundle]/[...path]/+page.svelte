@@ -10,7 +10,10 @@
 		Sparkles,
 	} from '@lucide/svelte';
 	import { knowledgeTree, type KnowledgeNode } from '$lib/knowledge-tree';
-	import { renderKnowledgeMarkdown } from '$lib/knowledge-markdown';
+	import {
+		knowledgeExtractionFormId,
+		renderKnowledgeMarkdown,
+	} from '$lib/knowledge-markdown';
 	import { classroomDocumentUrl } from '$lib/knowledge';
 	import 'katex/dist/katex.min.css';
 	let { data } = $props();
@@ -31,6 +34,7 @@
 			data.document.file,
 			entries.map((e) => e.file),
 			data.sessionId,
+			data.canExtract,
 		),
 	);
 	function documentUrl(file: string) {
@@ -106,7 +110,11 @@
 				>
 			</form>
 			{#if data.canExtract}
-				<form method="POST" action={coachAction('extract')}>
+				<form
+					id={knowledgeExtractionFormId}
+					method="POST"
+					action={coachAction('extract')}
+				>
 					<Button variant="ghost" type="submit"
 						><Sparkles class="size-4" />Extract concepts and methods</Button
 					>
@@ -317,6 +325,29 @@
 		font-weight: 650;
 		margin: 2rem 0 1rem;
 		scroll-margin-top: 1rem;
+	}
+	.source-prose :global(.knowledge-heading-row) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: 1rem;
+		row-gap: 0.35rem;
+		margin: 2rem 0 1rem;
+	}
+	.source-prose :global(.knowledge-heading-row h3) {
+		margin: 0;
+	}
+	.source-prose :global(.knowledge-heading-row button) {
+		padding: 0.25rem 0.65rem;
+		border: 1px solid var(--border);
+		border-radius: 0.5rem;
+		font-size: 0.8125rem;
+		font-weight: 500;
+		line-height: 1.5;
+		cursor: pointer;
+	}
+	.source-prose :global(.knowledge-heading-row button:hover) {
+		background: var(--muted);
 	}
 	.source-prose :global(p) {
 		margin: 1rem 0;

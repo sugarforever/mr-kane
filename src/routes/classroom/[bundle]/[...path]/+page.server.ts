@@ -1,6 +1,10 @@
 import { recordingAccess } from '$lib/server/recording-http';
 import { error, redirect } from '@sveltejs/kit';
-import { classroomDocumentUrl, knowledgeFileForPath } from '$lib/knowledge';
+import {
+	classroomDocumentUrl,
+	isIrmo2009Problem,
+	knowledgeFileForPath,
+} from '$lib/knowledge';
 import type { RequestEvent } from './$types';
 import {
 	knowledgeContents,
@@ -64,14 +68,25 @@ async function openCoach(
 		error(404, 'Knowledge bundle not found.');
 	}
 	if (!file) error(404, 'Document not found.');
-	if (extract && !irmo2009ExtractionPrompt(params.bundle, file))
-		error(404, 'Extraction is unavailable for this document.');
+	let problem: string | null = null;
+	if (extract) {
+		if (!irmo2009ExtractionPrompt(params.bundle, file))
+			error(404, 'Extraction is unavailable for this document.');
+		const form = await request
+			.formData()
+			.catch(() => error(400, 'Invalid extraction request.'));
+		const selected = form.get('problem');
+		if (selected !== null && !isIrmo2009Problem(selected))
+			error(400, 'Choose a problem from 1 to 10.');
+		problem = selected;
+	}
 	const existing = url.searchParams.get('session');
 	const id = existing
 		? await bundleSession(existing, params.bundle)
 		: (await createMathSession({ knowledgeBundleId: params.bundle })).id;
 	const query = new URLSearchParams({ session: id, reading: file });
 	if (extract) query.set('intent', 'extract');
+	if (problem) query.set('problem', problem);
 	redirect(303, `/classroom?${query}`);
 }
 
