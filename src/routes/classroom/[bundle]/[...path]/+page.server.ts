@@ -1,5 +1,6 @@
 import { recordingAccess } from '$lib/server/recording-http';
 import { error, redirect } from '@sveltejs/kit';
+import { knowledgeFileForPath } from '$lib/knowledge';
 import {
 	knowledgeContents,
 	getKnowledgeBundle,
@@ -26,10 +27,12 @@ export async function load({ params, url }) {
 	let contents, document;
 	try {
 		contents = await knowledgeContents(params.bundle);
-		document = await readKnowledgeDocument(
-			params.bundle,
-			url.searchParams.get('file') ?? contents.index,
+		const file = knowledgeFileForPath(
+			params.path,
+			contents.entries.map((e) => e.file),
 		);
+		if (!file) throw new Error('not found');
+		document = await readKnowledgeDocument(params.bundle, file);
 	} catch {
 		error(404, 'This bundle or document is not available.');
 	}
@@ -40,14 +43,14 @@ export async function load({ params, url }) {
 export const actions = {
 	chat: async ({ params, url, request }) => {
 		recordingAccess(request, url);
-		let file: string;
+		let file: string | null;
 		try {
 			const bundle = await getKnowledgeBundle(params.bundle);
-			file = url.searchParams.get('file') ?? bundle.index;
-			if (!bundle.files.includes(file)) error(404, 'Document not found.');
+			file = knowledgeFileForPath(params.path, bundle.files);
 		} catch {
 			error(404, 'Knowledge bundle not found.');
 		}
+		if (!file) error(404, 'Document not found.');
 		const existing = url.searchParams.get('session');
 		const id = existing
 			? await bundleSession(existing, params.bundle)

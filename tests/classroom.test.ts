@@ -23,7 +23,7 @@ it('opens classroom at the bundle picker and lists only bundle conversations', a
 	} as any);
 	expect(data.session).toBeNull();
 	expect(data.irmo).toBeNull();
-	expect(data.bundles).toHaveLength(3);
+	expect(data.bundles).toHaveLength(4);
 	expect(data.sessions.map((s) => s.id)).toEqual([bundle.id]);
 	const resumed = await classroom({
 		url: new URL(`http://localhost/classroom?session=${bundle.id}`),

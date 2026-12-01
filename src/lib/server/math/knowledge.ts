@@ -14,7 +14,7 @@ const manifestSchema = z.object({
 	title: z.string(),
 	description: z.string(),
 	scope: z.string(),
-	kind: z.enum(['textbook', 'study-guide']),
+	kind: z.enum(['textbook', 'study-guide', 'problem-set']),
 	index: relativeFile,
 	files: z.array(relativeFile),
 	attribution: z.string(),
@@ -82,8 +82,14 @@ export async function readKnowledgePassage(
 	const content = selected
 		.join('\n')
 		.replace(
-			/\]\((?:\.\.\/)?assets\/([^)]+)\)/g,
-			`](/api/math/knowledge/${id}/assets/$1)`,
+			/\]\(((?:\.\.\/)*assets\/(?:figures\/)?[a-zA-Z0-9-]+\.png)\)/g,
+			(link, relativePath: string) => {
+				const resolved = new URL(relativePath, 'https://bundle.local/' + file)
+					.pathname;
+				return resolved.startsWith('/assets/')
+					? '](/api/math/knowledge/' + id + resolved + ')'
+					: link;
+			},
 		);
 	return {
 		bundleId: id,

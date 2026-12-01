@@ -4,9 +4,9 @@ A learning companion built with SvelteKit, Pi Durable, and pi-ai. Practise Irish
 
 ## Classroom: read or learn with a coach
 
-Open **Classroom** or visit `/classroom` to choose a knowledge bundle. **Open bundle** goes to `/classroom/[bundle]`, showing the contents, complete original Markdown, section links and expandable source-page scans. Readers can download each original Markdown document. Reading requires neither a model connection nor a conversation.
+Open **Classroom** or visit `/classroom` to choose a knowledge bundle. **Open bundle** goes to `/classroom/[bundle]`, showing the package’s folders and documents as an expandable table of contents. Open any document to read it in the page, with section links and source-page scans where available. Reading requires neither a model connection nor a conversation.
 
-**Chat with coach** starts or resumes adaptive tutoring for the selected bundle and carries the current document into the conversation. **Read original** returns to that document. The IrMO Number Theory package contains a local guide and teaching map with external references; it does not mirror Project PEN's full archive.
+**Chat with coach** starts or resumes adaptive tutoring for the selected bundle and carries the current document into the conversation. **Read original** returns to that document. The IrMO Number Theory package contains both Project PEN issues transcribed into Markdown by chapter and section. Original page scans are available for checking mathematical notation and diagrams.
 
 ## Math study
 

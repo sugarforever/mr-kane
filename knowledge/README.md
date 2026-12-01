@@ -12,6 +12,7 @@ In the app use `knowledge_bundles`, `knowledge_read`, and `knowledge_image`. Rea
 
 - [AoPS Volume 1](aops-v1/index.md): The Basics, full local chapters and images.
 - [AoPS Volume 2](aops-v2/index.md): And Beyond, full local chapters and images.
-- [IrMO Number Theory](irmo-number-theory/index.md): editorial study guide and teaching map with external resource links. Project PEN is not mirrored.
+- [IrMO Number Theory](irmo-number-theory/index.md): full text of Project PEN Volumes 1 and 2, by book, chapter and article.
+- [IrMO Past Papers](irmo-past-papers/index.md): every Irish Mathematical Olympiad paper 1988–2026, by decade and year, with diagrams.
 
 Adding a package requires a unique folder/id and manifest with a Markdown index and an explicit Markdown file list. The application discovers manifests without a hardcoded UI catalog. Register only trusted, reviewed local content. The image reader accepts PNGs in `assets/` or `assets/figures/`.

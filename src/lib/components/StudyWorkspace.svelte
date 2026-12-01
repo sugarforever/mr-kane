@@ -12,6 +12,9 @@
 		ArrowUp,
 		BookOpen,
 		Calculator,
+		Menu,
+		Settings2,
+		X,
 		Plus,
 		RefreshCw,
 		Sparkles,
@@ -21,6 +24,7 @@
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { NativeSelect } from '$lib/components/ui/native-select/index.js';
 	import { renderMathMarkdown } from '$lib/math-markdown';
+	import { classroomDocumentUrl } from '$lib/knowledge';
 	import type { MathSession, MathSummary } from '$lib/math';
 	import { readStudyStream, type StudyProgress } from '$lib/study-stream';
 	import 'katex/dist/katex.min.css';
@@ -79,6 +83,7 @@
 	);
 
 	let showProfile = $state(false);
+	let showNavigation = $state(false);
 	let showLibrary = $state(false);
 	const boundPlan = $derived(
 		session?.learner.coursePlans?.find(
@@ -184,6 +189,7 @@
 		return result;
 	}
 	async function newChat(clearDraft = true) {
+		showNavigation = false;
 		if (busy) return;
 		if (classroom) {
 			await goto('/classroom');
@@ -224,6 +230,7 @@
 		}
 	}
 	async function selectChat(id: string) {
+		showNavigation = false;
 		if (busy) return;
 		try {
 			session = await api(`/api/math/sessions/${id}`);
@@ -367,7 +374,25 @@
 	/></svelte:head
 >
 <div class="math-shell">
-	<aside class="math-sidebar">
+	<div class="mobile-bar">
+		<Brand companion={classroom ? 'Your classroom' : 'Your math space'} />
+		<Button
+			variant="ghost"
+			size="icon"
+			aria-label={showNavigation ? 'Close conversations' : 'Open conversations'}
+			aria-expanded={showNavigation}
+			onclick={() => (showNavigation = !showNavigation)}
+			>{#if showNavigation}<X class="size-5" />{:else}<Menu
+					class="size-5"
+				/>{/if}</Button
+		>
+	</div>
+	{#if showNavigation}<button
+			class="navigation-backdrop"
+			aria-label="Close conversations"
+			onclick={() => (showNavigation = false)}
+		></button>{/if}
+	<aside class="math-sidebar" class:navigation-open={showNavigation}>
 		<Brand companion="Your learning companion" />
 		<Button variant="ghost" href="/" class="justify-start"
 			><ArrowLeft class="size-4" /> Learning space</Button
@@ -400,6 +425,8 @@
 		>
 			{#each sessions as item}<button
 					class:chosen={session?.id === item.id}
+					aria-current={session?.id === item.id ? 'page' : undefined}
+					title={item.title}
 					disabled={busy}
 					onclick={() => selectChat(item.id)}
 					><BookOpen class="size-4" /><span
@@ -422,11 +449,15 @@
 	</aside>
 	<main class="math-main">
 		<header class="math-header">
-			<div>
+			<div class="lesson-heading">
 				<span class="eyebrow"
-					>{classroom ? 'YOUR CLASSROOM' : 'YOUR MATH SPACE'}</span
+					>{classroom
+						? 'YOUR CLASSROOM'
+						: session?.lessonContext
+							? 'MATH / LESSON'
+							: 'YOUR MATH SPACE'}</span
 				>
-				<h1>
+				<h1 title={session?.title}>
 					{showBundles
 						? 'Classroom'
 						: (selectedBundle?.title ??
@@ -440,7 +471,7 @@
 			<div class="math-connection">
 				{#if classroom && selectedBundle && session}<Button
 						variant="outline"
-						href={`/classroom/${selectedBundle.id}?${new URLSearchParams({ session: session.id, file: readingFile })}`}
+						href={classroomDocumentUrl(selectedBundle.id, readingFile, session.id)}
 						disabled={busy}><BookOpen class="size-4" />Read original</Button
 					>{/if}
 				<Button
@@ -463,28 +494,34 @@
 						onclick={() => (showLibrary = !showLibrary)}
 						><BookOpen class="size-4" />IrMO papers</Button
 					>{/if}
-				<span class:connected={configured}
-					>{configured ? 'Coach connected' : 'Connect your coach'}</span
-				><NativeSelect
-					aria-label="Math AI connection"
-					value={connection}
-					onchange={(e) => selectProvider(e.currentTarget.value)}
-					disabled={busy}
-					><option value="">Choose an AI connection</option
-					>{#each data.aiSettings.providers as provider}<option
-							value={provider.id}
-							disabled={!provider.connected}
-							>{provider.name} · {provider.modelId}</option
-						>{/each}</NativeSelect
-				><a href="/?tab=providers">Settings</a>
+				<details class="coach-settings">
+					<summary aria-label="Coach settings"
+						><Settings2 class="size-4" /><span>Coach</span></summary
+					>
+					<div class="coach-popover">
+						<strong>Coach connection</strong>
+						<span class:connected={configured}
+							>{configured ? 'Coach connected' : 'Connect your coach'}</span
+						><NativeSelect
+							aria-label="Math AI connection"
+							value={connection}
+							onchange={(e) => selectProvider(e.currentTarget.value)}
+							disabled={busy}
+							><option value="">Choose an AI connection</option
+							>{#each data.aiSettings.providers as provider}<option
+									value={provider.id}
+									disabled={!provider.connected}
+									>{provider.name} · {provider.modelId}</option
+								>{/each}</NativeSelect
+						><a href="/?tab=providers">Settings</a>
+					</div>
+				</details>
 				<Button
 					variant="ghost"
 					class="profile-toggle"
 					aria-expanded={showProfile}
 					onclick={() => (showProfile = !showProfile)}
-					><UserRound class="size-4" />{classroom
-						? 'Progress'
-						: 'Learning plan'}</Button
+					><UserRound class="size-4" /> Progress</Button
 				>
 			</div>
 		</header>
@@ -675,14 +712,14 @@
 								onclick={() => scroll()}><ArrowDown class="size-4" /></Button
 							>
 						{/if}
-						<label for="math-message">What would you like to work on?</label>
+						<label for="math-message">Your thinking</label>
 						<div>
 							<Textarea
 								id="math-message"
 								bind:value={draft}
 								maxlength={6000}
 								rows={2}
-								placeholder="Ask a question, share what you’ve tried, or tell me about your goals…"
+								placeholder="Share your approach, ask a question, or work through a step…"
 								disabled={!configured || session?.lessonUnavailable}
 								onkeydown={(e) => {
 									if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -700,9 +737,8 @@
 							>
 						</div>
 						<small
-							>Enter to send · Shift + Enter for a new line · Saved in your {classroom
-								? 'Classroom'
-								: 'Math'} conversations.</small
+							>Enter to send · Shift + Enter for a new line · Automatically
+							saved</small
 						>
 					</form>
 				{/if}
@@ -807,7 +843,7 @@
 		width: 100%;
 		margin: 0 auto 18px;
 		padding: 16px 20px;
-		border: 1px solid var(--border);
+		border: 1px solid var(--separator);
 		border-radius: 10px;
 		text-align: left;
 		background: var(--library-surface);
@@ -828,7 +864,7 @@
 	}
 	.math-shell {
 		display: grid;
-		grid-template-columns: 244px minmax(0, 1fr);
+		grid-template-columns: 248px minmax(0, 1fr);
 		height: 100dvh;
 		min-height: 0;
 		overflow: hidden;
@@ -838,8 +874,8 @@
 		padding: 28px 20px;
 		display: flex;
 		flex-direction: column;
-		border-right: 1px solid var(--border);
-		gap: 18px;
+		border-right: 1px solid var(--separator);
+		gap: 14px;
 		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior-y: contain;
@@ -856,7 +892,7 @@
 		align-items: center;
 		gap: 10px;
 		background: var(--math-selected);
-		box-shadow: inset 0 0 0 2px var(--border);
+		box-shadow: none;
 		border-radius: 8px;
 		padding: 12px;
 		font-weight: 600;
@@ -904,7 +940,7 @@
 	}
 	.math-conversations button.chosen {
 		background: var(--math-selected);
-		box-shadow: inset 0 0 0 2px var(--border);
+		box-shadow: none;
 		color: var(--primary);
 	}
 	.empty-conversations {
@@ -913,7 +949,7 @@
 		padding: 8px;
 	}
 	.sidebar-footer {
-		border-top: 1px solid var(--border);
+		border-top: 1px solid var(--separator);
 		padding: 22px 8px 0;
 	}
 	.sidebar-footer p {
@@ -933,18 +969,22 @@
 		grid-template-rows: auto minmax(0, 1fr);
 	}
 	.math-header {
-		height: 100px;
-		padding: 20px 38px;
+		min-width: 0;
+		min-height: 112px;
+		padding: 22px 36px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 20px;
-		border-bottom: 1px solid var(--border);
+		border-bottom: 1px solid var(--separator);
 	}
 	.math-header h1 {
 		font-family: var(--font-heading);
-		font-size: 28px;
-		margin: 2px 0;
+		font-size: 20px;
+		line-height: 1.35;
+		letter-spacing: -0.4px;
+		text-wrap: pretty;
+		margin: 5px 0 7px;
 	}
 	.math-connection {
 		display: flex;
@@ -952,10 +992,10 @@
 		gap: 12px;
 		font-size: 11px;
 	}
-	.math-connection > span {
+	.coach-popover > span {
 		color: var(--math-connection-span-foreground);
 	}
-	.math-connection > span.connected {
+	.coach-popover > span.connected {
 		color: var(--math-connection-span-connected-foreground);
 	}
 	.math-connection :global(select) {
@@ -966,8 +1006,9 @@
 		white-space: nowrap;
 	}
 	.math-workspace {
+		min-width: 0;
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 270px;
+		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr);
 		min-height: 0;
 	}
@@ -982,7 +1023,7 @@
 		min-height: 0;
 		overflow: auto;
 		overscroll-behavior: contain;
-		padding: 36px max(24px, calc((100% - 740px) / 2));
+		padding: 40px max(28px, calc((100% - 740px) / 2));
 	}
 	.math-welcome {
 		text-align: center;
@@ -1024,7 +1065,7 @@
 	.math-starters button {
 		text-align: left;
 		background: var(--card);
-		border: 1px solid var(--border);
+		border: 1px solid var(--separator);
 		border-radius: 10px;
 		padding: 18px;
 		cursor: pointer;
@@ -1087,8 +1128,8 @@
 		line-height: 1.8;
 	}
 	.math-prose {
-		font-size: 14px;
-		line-height: 1.85;
+		font-size: 15px;
+		line-height: 1.9;
 		overflow-wrap: anywhere;
 	}
 	.math-prose :global(p) {
@@ -1110,7 +1151,7 @@
 		max-width: 100%;
 		max-height: 560px;
 		object-fit: contain;
-		border: 1px solid var(--border);
+		border: 1px solid var(--separator);
 		border-radius: 8px;
 	}
 	.math-prose :global(.katex-display) {
@@ -1135,13 +1176,12 @@
 	.math-prose :global(td),
 	.math-prose :global(th) {
 		padding: 6px 10px;
-		border: 1px solid var(--border);
+		border: 1px solid var(--separator);
 	}
 	.math-composer {
 		position: relative;
 		flex-shrink: 0;
-		border-top: 1px solid var(--border);
-		padding: 18px 28px 20px;
+		padding: 16px max(28px, calc((100% - 740px) / 2)) 20px;
 		background: var(--background);
 	}
 	.math-composer :global(.jump-to-latest) {
@@ -1162,8 +1202,8 @@
 		gap: 10px;
 	}
 	.math-composer :global(textarea) {
-		resize: vertical;
-		min-height: 64px;
+		resize: none;
+		min-height: 72px;
 		max-height: 160px;
 		background: var(--card);
 	}
@@ -1178,7 +1218,7 @@
 		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior-y: contain;
-		border-left: 1px solid var(--border);
+		border-left: 1px solid var(--separator);
 		padding: 30px 24px;
 		background: var(--learner-panel-background);
 	}
@@ -1234,7 +1274,7 @@
 		list-style: disc;
 	}
 	.math-library-note {
-		border-top: 1px solid var(--border);
+		border-top: 1px solid var(--separator);
 		padding-top: 24px;
 		margin-top: 30px;
 	}
@@ -1266,140 +1306,303 @@
 		font-size: 12px;
 		margin-bottom: 16px;
 	}
-	:global(.profile-toggle) {
+	/* Navigation and utilities stay secondary to the lesson. */
+	.mobile-bar,
+	.navigation-backdrop {
 		display: none;
 	}
-	@media (min-width: 1500px) {
-		.math-workspace {
-			grid-template-columns: minmax(0, 1fr) 310px;
-		}
+	.lesson-heading {
+		flex: 1;
+		min-width: 0;
+		max-width: 720px;
+	}
+	.lesson-heading > a {
+		font-size: 12px;
+		color: var(--muted-foreground);
+	}
+	.math-connection {
+		flex-shrink: 0;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.math-connection :global([data-slot='button']) {
+		font-size: 12px;
+		border-color: var(--separator);
+	}
+	.math-sidebar :global([data-slot='button']) {
+		border-color: var(--separator);
+		font-size: 12px;
+	}
+	.math-current {
+		background: transparent;
+		padding: 10px 4px;
+	}
+	.math-current span {
+		color: var(--muted-foreground);
+		letter-spacing: 0;
+	}
+	.math-conversations button {
+		line-height: 1.6;
+		padding: 12px;
+	}
+	.math-conversations button :global(svg) {
+		flex-shrink: 0;
+	}
+	.math-conversations button.chosen {
+		border-left: 3px solid var(--brand-accent);
+		border-radius: 0 8px 8px 0;
+	}
+	.math-conversations button:hover {
+		background: var(--math-selected);
+	}
+	.sidebar-footer p {
+		font-size: 15px;
+	}
+	.sidebar-label,
+	.eyebrow {
+		color: var(--muted-foreground);
+	}
+	.coach-settings {
+		position: relative;
+	}
+	.coach-settings summary {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 10px;
+		cursor: pointer;
+		font-size: 12px;
+		border-radius: 8px;
+		list-style: none;
+	}
+	.coach-settings summary::-webkit-details-marker {
+		display: none;
+	}
+	.coach-settings summary:hover {
+		background: var(--muted);
+	}
+	.coach-popover {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 12px);
+		z-index: 30;
+		display: grid;
+		gap: 14px;
+		width: 272px;
+		padding: 20px;
+		border: 1px solid var(--separator);
+		border-radius: 14px;
+		background: var(--card);
+		box-shadow: 0 12px 36px var(--math-panel-shadow);
+	}
+	.coach-popover > span {
+		color: var(--muted-foreground);
+	}
+	.coach-popover a {
+		text-decoration: underline;
+	}
+	.math-message.student {
+		margin-left: 44px;
+		padding: 16px 20px;
+		background: var(--muted);
+		border-radius: 14px;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.student .message-avatar {
+		display: none;
+	}
+	.message-author {
+		text-transform: none;
+		font-size: 12px;
+		letter-spacing: 0;
+	}
+	.math-prose :global(h3) {
+		font-size: 21px;
+		font-weight: 600;
+	}
+	.math-prose :global(.katex-display) {
+		background: var(--muted);
+		border-radius: 12px;
+		padding: 22px 12px;
+		margin: 22px 0;
+	}
+	.math-composer > div {
+		border: 1px solid var(--separator);
+		border-radius: 16px;
+		padding: 8px;
+		background: var(--card);
+	}
+	.math-composer > div:focus-within {
+		border-color: var(--foreground);
+	}
+	.math-composer :global(textarea) {
+		border: 0;
+		box-shadow: none;
+		outline: none;
+		background: transparent;
+		font-size: 14px;
+		padding: 10px;
+	}
+	.math-composer :global(textarea:focus-visible) {
+		box-shadow: none;
+	}
+	.math-composer :global(button[type='submit']) {
+		border-radius: 11px;
+		flex-shrink: 0;
+	}
+	.math-composer small {
+		text-align: center;
+		font-size: 10px;
+	}
+	:global(.profile-toggle) {
+		display: inline-flex;
+	}
+	.learner-panel {
+		display: none;
+	}
+	.learner-panel.profile-open {
+		display: block;
+		position: fixed;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		width: min(400px, 94vw);
+		z-index: 20;
+		box-shadow: -10px 0 30px var(--math-panel-shadow);
 	}
 	@media (max-width: 1100px) {
-		:global(.profile-toggle) {
-			display: inline-flex;
-		}
-		.learner-panel.profile-open {
-			display: block;
-			position: fixed;
-			right: 0;
-			top: 0;
-			bottom: 0;
-			width: min(320px, 90vw);
-			z-index: 20;
-			overflow: auto;
-			box-shadow: -10px 0 30px var(--math-panel-shadow);
-		}
-		.learner-panel {
-			display: none;
-		}
-		.math-workspace {
-			grid-template-columns: 1fr;
-		}
-		.math-connection > span {
-			display: none;
+		.math-shell {
+			grid-template-columns: 220px minmax(0, 1fr);
 		}
 		.math-header {
-			padding: 20px 24px;
-			height: auto;
-			min-height: 100px;
-			min-width: 0;
+			align-items: flex-start;
+			flex-direction: column;
+			gap: 12px;
+			padding: 20px 28px;
 		}
 		.math-connection {
-			min-width: 0;
-			flex-wrap: wrap;
-			justify-content: flex-end;
+			width: 100%;
+		}
+		.coach-settings {
+			margin-left: auto;
 		}
 	}
 	@media (max-width: 700px) {
 		.math-shell {
-			grid-template-columns: 1fr;
-			height: auto;
-			min-height: 100dvh;
-			overflow: visible;
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto minmax(0, 1fr);
 		}
-		.math-main {
-			display: block;
-		}
-		.math-workspace {
-			min-height: calc(100dvh - 190px);
-		}
-		.math-sidebar {
-			position: static;
-			height: auto;
-			padding: 12px 18px;
-			flex-direction: row;
+		.mobile-bar {
+			display: flex;
 			align-items: center;
-			flex-wrap: wrap;
-			gap: 8px;
-			border-right: 0;
-			border-bottom: 1px solid var(--border);
+			justify-content: space-between;
+			padding: 10px 16px;
+			border-bottom: 1px solid var(--separator);
 		}
-		.math-current,
-		.sidebar-label,
-		.sidebar-footer {
+		.mobile-bar :global(.kane-brand) {
+			margin: 0;
+			gap: 8px;
+		}
+		.mobile-bar :global(.kane-brand > svg) {
+			width: 30px;
+			height: 34px;
+		}
+		.mobile-bar :global(.wordmark) {
+			font-size: 21px;
+		}
+		.mobile-bar :global(.kane-brand small) {
 			display: none;
 		}
-		.math-sidebar > .math-conversations {
-			flex-basis: 100%;
-			display: flex;
-			flex-wrap: nowrap;
-			gap: 6px;
-			min-height: 0;
-			overflow-x: auto;
-			overflow-y: hidden;
+		.math-sidebar {
+			display: none;
 		}
-		.math-conversations button {
-			width: auto;
-			max-width: 200px;
-			flex: 0 0 auto;
-			padding: 8px;
-			font-size: 11px;
+		.math-sidebar.navigation-open {
+			display: flex;
+			position: fixed;
+			top: 55px;
+			left: 0;
+			bottom: 0;
+			height: auto;
+			width: min(300px, 88vw);
+			z-index: 40;
+			padding: 20px;
+		}
+		.navigation-open :global(.kane-brand) {
+			display: none;
+		}
+		.navigation-backdrop {
+			display: block;
+			position: fixed;
+			inset: 55px 0 0;
+			background: var(--settings-backdrop);
+			z-index: 35;
 		}
 		.math-header {
-			height: auto;
-			min-height: 90px;
-			padding: 16px 20px;
-			align-items: flex-start;
+			padding: 16px 18px 12px;
+			gap: 10px;
+			min-height: 0;
 		}
-		.math-connection {
-			flex-direction: column;
-			align-items: flex-end;
-			gap: 6px;
+		.math-header h1 {
+			font-size: 17px;
+			display: -webkit-box;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
 		}
-		.math-connection :global(select) {
-			max-width: 170px;
+		.math-connection :global([data-slot='button']) {
+			height: 34px;
+			padding: 6px 9px;
+			font-size: 11px;
 		}
-		.chat-column {
-			max-height: none;
-			min-height: calc(100dvh - 190px);
+		.coach-settings summary span {
+			display: none;
+		}
+		.coach-settings summary {
+			font-size: 11px;
+			padding: 8px;
 		}
 		.math-transcript {
-			padding: 24px 20px;
-			overflow: visible;
-			overscroll-behavior: auto;
-		}
-		.math-welcome {
-			margin-top: 0;
-		}
-		.math-welcome h2 {
-			font-size: 38px;
-		}
-		.math-starters {
-			gap: 8px;
-		}
-		.math-starters button {
-			padding: 14px;
-		}
-		.math-composer {
-			position: sticky;
-			bottom: 0;
-			padding: 14px 18px;
+			padding: 24px 18px;
 		}
 		.math-message {
+			grid-template-columns: 24px minmax(0, 1fr);
 			gap: 10px;
+			margin-bottom: 24px;
 		}
-		.math-starters button small {
-			line-height: 1.5;
+		.message-avatar {
+			width: 24px;
+			height: 24px;
+		}
+		.math-message.student {
+			margin-left: 34px;
+			padding: 12px 16px;
+		}
+		.math-prose {
+			font-size: 14px;
+			line-height: 1.8;
+		}
+		.math-prose :global(h3) {
+			font-size: 19px;
+		}
+		.math-composer {
+			padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+		}
+		.math-composer label {
+			font-size: 10px;
+		}
+		.math-composer small {
+			font-size: 9px;
+		}
+		.math-composer :global(textarea) {
+			min-height: 56px;
+			font-size: 16px;
+		}
+		.math-welcome h2 {
+			font-size: 34px;
+		}
+		.math-starters {
+			grid-template-columns: 1fr;
 		}
 	}
 </style>

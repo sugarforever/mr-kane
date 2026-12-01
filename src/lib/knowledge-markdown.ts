@@ -1,5 +1,6 @@
 import { lexer, type Tokens } from 'marked';
 import { renderMathMarkdown } from './math-markdown';
+import { classroomDocumentUrl } from './knowledge';
 
 export function knowledgeHeadings(content: string) {
 	const seen = new Map<string, number>();
@@ -37,11 +38,8 @@ export function renderKnowledgeMarkdown(
 			return match;
 		}
 		if (target.origin !== 'https://bundle.local') return match;
-		if (files.includes(path)) {
-			const query = new URLSearchParams({ file: path });
-			if (sessionId) query.set('session', sessionId);
-			return `](/classroom/${bundleId}?${query}${target.hash})`;
-		}
+		if (files.includes(path))
+			return `](${classroomDocumentUrl(bundleId, path, sessionId)}${target.hash})`;
 		if (/^assets\/(?:figures\/)?[a-zA-Z0-9-]+\.png$/.test(path))
 			return `](/api/math/knowledge/${bundleId}/${path})`;
 		return match;

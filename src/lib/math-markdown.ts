@@ -12,7 +12,9 @@ function escape(s: string) {
 function safeLink(href: string) {
 	return (
 		/^https?:\/\//i.test(href) ||
-		/^\/classroom\/[a-z0-9-]+\?[^<>\"\s]+$/.test(href) ||
+		/^\/classroom\/[a-z0-9-]+(?:\/[\w.%-]+)*(?:\?[\w=&%-]+)?(?:#[\w-]+)?$/.test(
+			href,
+		) ||
 		/^#[a-zA-Z0-9_-]+$/.test(href) ||
 		/^\/api\/math\/(?:library|knowledge)\/[\w/.-]+\.png$/.test(href)
 	);

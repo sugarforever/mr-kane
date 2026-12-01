@@ -1,6 +1,6 @@
 # IrMO Number Theory
 
-[Package index](index.md) · [Official topic page](https://www.irmo.ie/number_theory.html)
+[Knowledge base](README.md) · [Official topic page](https://www.irmo.ie/number_theory.html)
 
 The official page points to [Project PEN — Problems in Elementary Number Theory](https://projectpen.wordpress.com/all-issues/). It does not list a local set of number-theory handouts.
 
@@ -12,6 +12,6 @@ Project PEN is an external collection. Use its issue index to navigate the mater
 
 Begin with divisibility, prime factorisation, greatest common divisors, and congruences. Then practise Diophantine equations and arguments involving prime exponents. When testing a conjecture, distinguish numerical evidence from a proof for all integers.
 
-For worked IrMO examples, see [the 2009 papers](https://www.irmo.ie/problems.html).
+For worked IrMO examples, see [the 2009 papers](past-papers.md#worked-2009-papers).
 
 Search tags: number theory; divisibility; primes; gcd; modular arithmetic; Diophantine equations; Project PEN.

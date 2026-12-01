@@ -37,7 +37,11 @@
 					<BookOpen class="size-5" /><span>0{index + 1}</span>
 				</div>
 				<span class="bundle-kind"
-					>{bundle.kind === 'textbook' ? 'TEXTBOOK' : 'TOPIC GUIDE'}</span
+					>{bundle.kind === 'textbook'
+						? 'TEXTBOOK'
+						: bundle.kind === 'problem-set'
+							? 'PAST PAPERS'
+							: 'TOPIC GUIDE'}</span
 				>
 				<h3>{bundle.title}</h3>
 				<p>{bundle.description}</p>

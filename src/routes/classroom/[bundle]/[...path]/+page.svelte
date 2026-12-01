@@ -4,15 +4,17 @@
 	import {
 		BookOpen,
 		MessageCircle,
-		Download,
 		ArrowLeft,
 		ChevronLeft,
 		ChevronRight,
 	} from '@lucide/svelte';
+	import { knowledgeTree, type KnowledgeNode } from '$lib/knowledge-tree';
 	import { renderKnowledgeMarkdown } from '$lib/knowledge-markdown';
+	import { classroomDocumentUrl } from '$lib/knowledge';
 	import 'katex/dist/katex.min.css';
 	let { data } = $props();
 	const entries = $derived(data.contents.entries);
+	const tree = $derived(knowledgeTree(entries));
 	const currentIndex = $derived(
 		entries.findIndex((entry) => entry.file === data.document.file),
 	);
@@ -31,14 +33,43 @@
 		),
 	);
 	function documentUrl(file: string) {
-		const query = new URLSearchParams({ file });
-		if (data.sessionId) query.set('session', data.sessionId);
-		return `/classroom/${data.contents.id}?${query}`;
+		return classroomDocumentUrl(data.contents.id, file, data.sessionId);
 	}
 	const chatAction = $derived(
-		`?/chat&file=${encodeURIComponent(data.document.file)}${data.sessionId ? `&session=${data.sessionId}` : ''}`,
+		`?/chat${data.sessionId ? `&${new URLSearchParams({ session: data.sessionId })}` : ''}`,
 	);
 </script>
+
+{#snippet contents(nodes: KnowledgeNode[])}
+	<ul class="contents-list">
+		{#each nodes as node (node.kind === 'folder' ? node.path : node.file)}
+			<li>
+				{#if node.kind === 'folder'}
+					<details
+						open={!node.path.includes('/') ||
+							data.document.file.startsWith(node.path + '/')}
+					>
+						<summary class="folder-title">{node.title}</summary>
+						{@render contents(node.children)}
+					</details>
+				{:else}
+					<a
+						href={documentUrl(node.file)}
+						aria-current={node.file === data.document.file ? 'page' : undefined}
+						class:selected={node.file === data.document.file}>{node.title}</a
+					>
+					{#if node.file === data.document.file && sections.length}
+						<ul class="section-links" aria-label="Sections in this document">
+							{#each sections as section (section.id)}
+								<li><a href={`#${section.id}`}>{section.title}</a></li>
+							{/each}
+						</ul>
+					{/if}
+				{/if}
+			</li>
+		{/each}
+	</ul>
+{/snippet}
 
 <svelte:head
 	><title>{data.document.title} · {data.contents.title} · Classroom</title><meta
@@ -79,36 +110,11 @@
 					>Bundle contents <span>{entries.length} documents</span></summary
 				>
 				<nav aria-label="Bundle contents">
-					{#each entries as entry}
-						<a
-							href={documentUrl(entry.file)}
-							aria-current={entry.file === data.document.file
-								? 'page'
-								: undefined}
-							class:selected={entry.file === data.document.file}
-							>{entry.title}</a
-						>
-						{#if entry.file === data.document.file && sections.length}<nav
-								class="section-links"
-								aria-label="Sections in this document"
-							>
-								{#each sections as section}<a href={`#${section.id}`}
-										>{section.title}</a
-									>{/each}
-							</nav>{/if}
-					{/each}
+					{@render contents(tree)}
 				</nav>
 			</details>
 		</aside>
 		<main id="reading-content">
-			<div class="document-toolbar">
-				<span>ORIGINAL MATERIAL</span><Button
-					variant="ghost"
-					size="sm"
-					href={`/api/math/knowledge/${data.contents.id}/${data.document.file}`}
-					download><Download class="size-4" />Download Markdown</Button
-				>
-			</div>
 			<p class="source-note">{data.contents.scope}</p>
 			<article class="source-prose" aria-label={data.document.title}>
 				{@html html}
@@ -121,6 +127,7 @@
 						></a
 					>{:else}<span></span>{/if}
 				{#if currentIndex < entries.length - 1}<a
+						class="next"
 						href={documentUrl(entries[currentIndex + 1].file)}
 						><span><small>Next</small>{entries[currentIndex + 1].title}</span
 						><ChevronRight class="size-4" /></a
@@ -236,7 +243,24 @@
 		font-weight: 600;
 		border-left: 3px solid var(--brand-accent);
 	}
+	.contents-list {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+	.contents-list .contents-list {
+		margin-left: 0.9rem;
+		padding-left: 0.4rem;
+		border-left: 1px solid var(--separator);
+	}
+	.folder-title {
+		margin: 0;
+		padding: 0.65rem 0.75rem;
+		min-height: 2.75rem;
+	}
 	.section-links {
+		list-style: none;
+		padding: 0;
 		margin: 0.25rem 0 0.75rem 1rem;
 		border-left: 1px solid var(--separator);
 	}
@@ -251,17 +275,6 @@
 		max-width: 64rem;
 		width: 100%;
 		margin: auto;
-	}
-	.document-toolbar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-	.document-toolbar > span {
-		font-size: 0.65rem;
-		letter-spacing: 0.1em;
-		color: var(--muted-foreground);
 	}
 	.source-note {
 		font-size: 0.75rem;
@@ -351,6 +364,8 @@
 	}
 	.document-pagination {
 		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
 		justify-content: space-between;
 		gap: 2rem;
 		border-top: 1px solid var(--separator);
@@ -363,6 +378,10 @@
 		gap: 0.4rem;
 		font-size: 0.85rem;
 		max-width: 48%;
+	}
+	.document-pagination a.next {
+		margin-left: auto;
+		text-align: right;
 	}
 	.document-pagination small {
 		display: block;
