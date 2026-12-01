@@ -195,6 +195,76 @@ it('renders original reading and conversational learning as separate study modes
 	expect(body).toContain('method="POST"');
 });
 
+it('shows a linked IrMO 2009 guide on the bundle home and an extraction button on both source pages', async () => {
+	const read = async (path = '') => {
+		const data = await load(at('irmo-past-papers', path));
+		return render(Reader, { props: { data } }).body;
+	};
+	const home = await read();
+	expect(home).toContain('IrMO 2009 study guide');
+	expect(home).toContain(
+		'/classroom/irmo-past-papers/2000-2009/2009#problem-3',
+	);
+	expect(home).toContain(
+		'/classroom/irmo-past-papers/2000-2009/2009-solutions',
+	);
+	expect(home).not.toContain('action="?/extract"');
+	for (const page of ['2009', '2009-solutions']) {
+		const body = await read(`2000-2009/${page}`);
+		expect(body).toContain('Extract concepts and methods');
+		expect(body).toContain('action="?/extract"');
+		expect(body).toContain('id="problem-3"');
+	}
+	expect(await read('2000-2009/2008')).not.toContain(
+		'Extract concepts and methods',
+	);
+});
+
+it('prefills a source-grounded extraction request in the existing bundle chat', async () => {
+	dir = await mkdtemp(join(tmpdir(), 'kane-reader-extract-'));
+	vi.stubEnv('MR_KANE_DATA_DIR', dir);
+	const bundle = 'irmo-past-papers';
+	const session = await createMathSession({ knowledgeBundleId: bundle });
+	const post = (page: string, search: string) => {
+		const event = at(bundle, page, search);
+		return {
+			...event,
+			request: new Request(event.url, {
+				method: 'POST',
+				headers: { origin: event.url.origin },
+			}),
+		};
+	};
+	const file = '2000-2009/2009.md';
+	const destination = `/classroom?${new URLSearchParams({
+		session: session.id,
+		reading: file,
+		intent: 'extract',
+	})}`;
+	await expect(
+		actions.extract(post('2000-2009/2009', `?/extract&session=${session.id}`)),
+	).rejects.toMatchObject({ status: 303, location: destination });
+	const chat = await loadStudyPage(
+		new URL(destination, 'http://localhost'),
+		true,
+	);
+	expect(chat.session?.id).toBe(session.id);
+	expect(chat.readingDocument?.file).toBe(file);
+	expect(chat.readingPrompt).toContain('2000-2009/2009-solutions.md');
+	expect(chat.readingPrompt).toContain('Official solution methods');
+	expect(chat.readingPrompt).toContain('Coach-derived methods');
+	expect(chat.readingPrompt).toContain('#problem-<number>');
+	const normalChat = new URL(destination, 'http://localhost');
+	normalChat.searchParams.delete('intent');
+	expect((await loadStudyPage(normalChat, true)).readingPrompt).toBeNull();
+	await expect(
+		actions.extract(post('2000-2009/2008', '?/extract')),
+	).rejects.toMatchObject({
+		status: 404,
+	});
+	expect(await listMathSessions()).toHaveLength(1);
+});
+
 it('redirects legacy reader URLs for registered files and preserves the session', async () => {
 	await expect(
 		load(

@@ -7,6 +7,7 @@
 		ArrowLeft,
 		ChevronLeft,
 		ChevronRight,
+		Sparkles,
 	} from '@lucide/svelte';
 	import { knowledgeTree, type KnowledgeNode } from '$lib/knowledge-tree';
 	import { renderKnowledgeMarkdown } from '$lib/knowledge-markdown';
@@ -35,9 +36,12 @@
 	function documentUrl(file: string) {
 		return classroomDocumentUrl(data.contents.id, file, data.sessionId);
 	}
-	const chatAction = $derived(
-		`?/chat${data.sessionId ? `&${new URLSearchParams({ session: data.sessionId })}` : ''}`,
-	);
+	function coachAction(action: 'chat' | 'extract') {
+		const session = data.sessionId
+			? `&${new URLSearchParams({ session: data.sessionId })}`
+			: '';
+		return `?/${action}${session}`;
+	}
 </script>
 
 {#snippet contents(nodes: KnowledgeNode[])}
@@ -96,11 +100,18 @@
 				href={documentUrl(data.document.file)}
 				aria-current="page"><BookOpen class="size-4" />Read original</a
 			>
-			<form method="POST" action={chatAction}>
+			<form method="POST" action={coachAction('chat')}>
 				<Button variant="ghost" type="submit"
 					><MessageCircle class="size-4" />Chat with coach</Button
 				>
 			</form>
+			{#if data.canExtract}
+				<form method="POST" action={coachAction('extract')}>
+					<Button variant="ghost" type="submit"
+						><Sparkles class="size-4" />Extract concepts and methods</Button
+					>
+				</form>
+			{/if}
 		</nav>
 	</div>
 	<div class="reading-layout">
@@ -181,6 +192,7 @@
 	}
 	.reader-modes {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.3rem;
 		flex-shrink: 0;
