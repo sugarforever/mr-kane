@@ -12,31 +12,53 @@ function escape(s: string) {
 function safeLink(href: string) {
 	return (
 		/^https?:\/\//i.test(href) ||
+		/^\/classroom\/[a-z0-9-]+(?:\/[\w.%-]+)*(?:\?[\w=&%-]+)?(?:#[\w-]+)?$/.test(
+			href,
+		) ||
+		/^#[a-zA-Z0-9_-]+$/.test(href) ||
 		/^\/api\/math\/(?:library|knowledge)\/[\w/.-]+\.png$/.test(href)
 	);
 }
-const md = new Marked({
-	gfm: true,
-	breaks: true,
-	renderer: {
-		html({ text }) {
-			return escape(text);
+type MarkdownOptions = { headingIds?: string[]; sourceDetails?: boolean };
+function markdown(options: MarkdownOptions = {}) {
+	let headingIndex = 0;
+	return new Marked({
+		gfm: true,
+		breaks: true,
+		renderer: {
+			html({ text }) {
+				if (options.sourceDetails) {
+					if (/^\s*<!--[\s\S]*?-->\s*$/.test(text)) return '';
+					if (
+						/^(?:\s|<\/?details>|<summary>Original scan — PDF page \d+<\/summary>)+$/.test(
+							text,
+						)
+					)
+						return text;
+				}
+				return escape(text);
+			},
+			heading({ tokens, depth }) {
+				const id = options.headingIds?.[headingIndex++];
+				return `<h${depth}${id ? ` id="${escape(id)}"` : ''}>${this.parser.parseInline(tokens)}</h${depth}>\n`;
+			},
+			link({ href, tokens }) {
+				const label = this.parser.parseInline(tokens);
+				return safeLink(href)
+					? `<a href="${escape(href)}"${/^https?:\/\//i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${label}</a>`
+					: label;
+			},
+			image({ href, text }) {
+				return /^\/api\/math\/(?:library|knowledge)\/[\w/-]+\.png$/.test(href)
+					? `<img src="${escape(href)}" alt="${escape(text)}" loading="lazy" />`
+					: escape(text);
+			},
 		},
-		link({ href, tokens }) {
-			const label = this.parser.parseInline(tokens);
-			return safeLink(href)
-				? `<a href="${escape(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`
-				: label;
-		},
-		image({ href, text }) {
-			return /^\/api\/math\/(?:library|knowledge)\/[\w/-]+\.png$/.test(href)
-				? `<img src="${escape(href)}" alt="${escape(text)}" loading="lazy" />`
-				: escape(text);
-		},
-	},
-});
-export function renderMathMarkdown(text: string) {
-	// Raw HTML is escaped by the renderer; only locally generated KaTeX markup is inserted afterward.
+	});
+}
+const md = markdown();
+export function renderMathMarkdown(text: string, options?: MarkdownOptions) {
+	// HTML is escaped by default; source readers allow only fixed scan disclosure tags. KaTeX markup is inserted afterward.
 	const equations: string[] = [];
 	let marker = 'KANEMATHEXPRESSION';
 	while (text.includes(marker)) marker += 'X';
@@ -58,8 +80,9 @@ export function renderMathMarkdown(text: string) {
 			return `${marker}${index}END`;
 		},
 	);
-	return (md.parse(prepared, { async: false }) as string).replace(
-		new RegExp(`${marker}(\\d+)END`, 'g'),
-		(_m, i) => equations[+i],
-	);
+	return (
+		(options ? markdown(options) : md).parse(prepared, {
+			async: false,
+		}) as string
+	).replace(new RegExp(`${marker}(\\d+)END`, 'g'), (_m, i) => equations[+i]);
 }

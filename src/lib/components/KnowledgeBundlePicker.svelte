@@ -5,15 +5,12 @@
 	let {
 		bundles,
 		disabled = false,
-		onStudy,
 		onClose,
 	}: {
 		bundles: KnowledgeBundle[];
 		disabled?: boolean;
-		onStudy: (id: string, goal: string) => void;
 		onClose?: () => void;
 	} = $props();
-	let goal = $state('');
 </script>
 
 <section class="bundle-picker" aria-label="Study bundles">
@@ -33,16 +30,6 @@
 				onclick={onClose}><X class="size-5" /></Button
 			>{/if}
 	</div>
-	<label class="goal-label" for="bundle-goal"
-		>Learning goal <span>optional</span></label
-	>
-	<input
-		id="bundle-goal"
-		bind:value={goal}
-		{disabled}
-		maxlength="1200"
-		placeholder="e.g. Help me understand modular arithmetic"
-	/>
 	<div class="bundle-grid">
 		{#each bundles as bundle, index (bundle.id)}
 			<article class="bundle-card">
@@ -50,7 +37,11 @@
 					<BookOpen class="size-5" /><span>0{index + 1}</span>
 				</div>
 				<span class="bundle-kind"
-					>{bundle.kind === 'textbook' ? 'TEXTBOOK' : 'TOPIC GUIDE'}</span
+					>{bundle.kind === 'textbook'
+						? 'TEXTBOOK'
+						: bundle.kind === 'problem-set'
+							? 'PAST PAPERS'
+							: 'TOPIC GUIDE'}</span
 				>
 				<h3>{bundle.title}</h3>
 				<p>{bundle.description}</p>
@@ -58,9 +49,9 @@
 				<Button
 					variant="outline"
 					{disabled}
-					onclick={() => onStudy(bundle.id, goal)}
-					aria-label={`Study this bundle: ${bundle.title}`}
-					>Study this bundle <ArrowUpRight class="size-4" /></Button
+					href={`/classroom/${bundle.id}`}
+					aria-label={`Open bundle: ${bundle.title}`}
+					>Open bundle <ArrowUpRight class="size-4" /></Button
 				>
 			</article>
 		{/each}
@@ -106,31 +97,6 @@
 		font-size: 0.9rem;
 		line-height: 1.6;
 		max-width: 36rem;
-	}
-	.goal-label {
-		display: block;
-		font-size: 0.85rem;
-		font-weight: 600;
-		margin-bottom: 0.5rem;
-	}
-	.goal-label span {
-		font-weight: 400;
-		color: var(--math-muted-foreground);
-		margin-left: 0.3rem;
-	}
-	input {
-		width: 100%;
-		border: 1px solid var(--border);
-		background: var(--background);
-		color: var(--foreground);
-		border-radius: 0.65rem;
-		padding: 0.8rem 1rem;
-		font: inherit;
-		font-size: 0.9rem;
-	}
-	input:focus-visible {
-		outline: 2px solid var(--ring);
-		outline-offset: 3px;
 	}
 	.bundle-grid {
 		display: grid;

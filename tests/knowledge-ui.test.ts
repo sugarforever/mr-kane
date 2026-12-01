@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { render } from 'svelte/server';
 import KnowledgeBundlePicker from '../src/lib/components/KnowledgeBundlePicker.svelte';
 
-it('shows selectable study packages with truthful coverage and a learning goal', () => {
+it('shows selectable study packages with truthful coverage', () => {
 	const { body } = render(KnowledgeBundlePicker, {
 		props: {
 			bundles: [
@@ -14,12 +14,11 @@ it('shows selectable study packages with truthful coverage and a learning goal',
 					kind: 'study-guide',
 				},
 			],
-			onStudy: () => {},
 			disabled: false,
 		},
 	});
 	expect(body).toContain('IrMO Number Theory');
 	expect(body).toContain('Study guide and external references.');
-	expect(body).toContain('Learning goal');
-	expect(body).toContain('Study this bundle');
+	expect(body).toContain('Open bundle');
+	expect(body).toContain('href="/classroom/irmo-number-theory"');
 });

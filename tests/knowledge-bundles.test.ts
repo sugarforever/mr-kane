@@ -13,6 +13,7 @@ it('discovers independent packages with readable indexes and original volume con
 		'aops-v1',
 		'aops-v2',
 		'irmo-number-theory',
+		'irmo-past-papers',
 	]);
 	for (const bundle of bundles) {
 		const detail = await getKnowledgeBundle(bundle.id);
