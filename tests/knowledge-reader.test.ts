@@ -195,6 +195,25 @@ it('renders original reading and conversational learning as separate study modes
 	expect(body).toContain('method="POST"');
 });
 
+it('redirects legacy reader URLs for registered files and preserves the session', async () => {
+	await expect(
+		load(
+			at(
+				'aops-v1',
+				'',
+				'?file=chapters%2F05-using-the-integers.md&session=saved-session#5-4-modular-arithmetic',
+			),
+		),
+	).rejects.toMatchObject({
+		status: 307,
+		location:
+			'/classroom/aops-v1/chapters/05-using-the-integers?session=saved-session',
+	});
+	await expect(
+		load(at('aops-v1', '', '?file=..%2Fpackage.json')),
+	).rejects.toMatchObject({ status: 404 });
+});
+
 it('rejects cross-origin chat creation before saving a conversation', async () => {
 	dir = await mkdtemp(join(tmpdir(), 'kane-reader-origin-'));
 	vi.stubEnv('MR_KANE_DATA_DIR', dir);

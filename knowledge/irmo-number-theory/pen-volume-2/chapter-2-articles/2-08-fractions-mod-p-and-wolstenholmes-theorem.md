@@ -80,6 +80,8 @@ $$
 \sum_{i=1}^{p-1} i^2 = \frac{p(p+1)(2p+1)}{6} \equiv 0 \pmod p \tag{2.78}
 $$
 
+> **Erratum for (2.78).** The printed formula above has an off-by-one error. The sum through $p-1$ is $\frac{(p-1)p(2p-1)}{6}$, which still vanishes modulo $p$.
+
 (Since $p > 3$, $6$ is relatively prime to $p$.) That finishes the proof of the problem. $\blacksquare$
 
 This theorem, and the technique used to solve them, is very useful in lots of problems, for example, Iberoamerican 2005 problem 3 and APMO 2006 problem 3. The reader might be interested in solving this problems without this ideas and find how difficult they are. However, using fractions $\bmod p$ and the ideas used to solve A23, they will find that they are not so diffilcult problems. In addition problem 4 of IMO 2005 was a lot easier if the contestant was used to fractions $\bmod p$. This examples shows that this idea, despite the fact that it is very simple, allows to us to tackle some tough problems.

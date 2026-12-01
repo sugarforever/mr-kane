@@ -1,6 +1,6 @@
 import { recordingAccess } from '$lib/server/recording-http';
 import { error, redirect } from '@sveltejs/kit';
-import { knowledgeFileForPath } from '$lib/knowledge';
+import { classroomDocumentUrl, knowledgeFileForPath } from '$lib/knowledge';
 import {
 	knowledgeContents,
 	getKnowledgeBundle,
@@ -24,19 +24,22 @@ async function bundleSession(id: string, bundle: string) {
 	}
 }
 export async function load({ params, url }) {
-	let contents, document;
-	try {
-		contents = await knowledgeContents(params.bundle);
-		const file = knowledgeFileForPath(
-			params.path,
-			contents.entries.map((e) => e.file),
-		);
-		if (!file) throw new Error('not found');
-		document = await readKnowledgeDocument(params.bundle, file);
-	} catch {
-		error(404, 'This bundle or document is not available.');
-	}
 	const id = url.searchParams.get('session');
+	const legacyFile = params.path ? null : url.searchParams.get('file');
+	const unavailable = () => {
+		error(404, 'This bundle or document is not available.');
+	};
+	const contents = await knowledgeContents(params.bundle).catch(unavailable);
+	const files = contents.entries.map((entry) => entry.file);
+	if (legacyFile !== null) {
+		if (!files.includes(legacyFile)) unavailable();
+		// Browsers inherit the original fragment when Location has no fragment.
+		redirect(307, classroomDocumentUrl(params.bundle, legacyFile, id));
+	}
+	const file = knowledgeFileForPath(params.path, files) ?? unavailable();
+	const document = await readKnowledgeDocument(params.bundle, file).catch(
+		unavailable,
+	);
 	const sessionId = id ? await bundleSession(id, params.bundle) : null;
 	return { contents, document, sessionId };
 }
