@@ -2,6 +2,19 @@
 
 Every Irish Mathematical Olympiad paper from the 1st IrMO in 1988 to the 39th IrMO in 2026: 395 problems, transcribed to Markdown with LaTeX formulas from Mark Dukes' *The Irish Mathematical Olympiads Compendium 1988–2026*.
 
+## IrMO 2009 study guide
+
+The [2009 papers](2000-2009/2009.md) contain ten problems, with [official solutions](2000-2009/2009-solutions.md) for all ten. Pick a topic and try one problem before comparing methods.
+
+| If you want to practise | Start here |
+| --- | --- |
+| Polynomials and primes | [Problem 3](2000-2009/2009.md#problem-3) on prime values, or [Problem 6](2000-2009/2009.md#problem-6) on polynomial coefficients |
+| Divisibility | [Problem 7](2000-2009/2009.md#problem-7) on a greatest common divisor |
+| Counting | [Problem 1](2000-2009/2009.md#problem-1) on routes with constraints, or [Problem 9](2000-2009/2009.md#problem-9) on common neighbours |
+| Geometry | [Problem 2](2000-2009/2009.md#problem-2) on lengths and perpendiculars, or [Problem 10](2000-2009/2009.md#problem-10) on angle bisectors |
+
+After an attempt, open **Extract concepts and methods** on the paper or solution page. You can edit the request to focus on a single problem before sending it.
+
 ## Papers by decade
 
 | Decade | Years | Problems | Notes |
