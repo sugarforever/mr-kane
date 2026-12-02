@@ -6,11 +6,7 @@
 	"kind": "problem-set",
 	"index": "index.md",
 	"studyNotes": [
-		{
-			"file": "2000-2009/2009-methods.md",
-			"label": "IrMO 2009",
-			"description": "10 problems · Papers 1 and 2"
-		}
+		"2000-2009/2009-methods.md"
 	],
 	"files": [
 		"index.md",

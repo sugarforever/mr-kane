@@ -6,11 +6,7 @@
   "kind": "textbook",
   "index": "index.md",
   "studyNotes": [
-    {
-      "file": "methods.md",
-      "label": "AoPS Volume 1",
-      "description": "6 techniques · Algebra, counting and proofs"
-    }
+    "methods.md"
   ],
   "files": [
     "index.md",

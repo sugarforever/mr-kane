@@ -1,4 +1,4 @@
-import { lexer, type Tokens } from 'marked';
+import { lexer, walkTokens, type Token, type Tokens } from 'marked';
 import { renderMathMarkdown } from './math-markdown';
 import { classroomDocumentUrl } from './knowledge';
 
@@ -21,6 +21,64 @@ export function knowledgeHeadings(content: string) {
 			};
 		});
 }
+
+function bundleLink(href: string, file: string) {
+	try {
+		const target = new URL(href, `https://bundle.local/${file}`);
+		if (target.origin === 'https://bundle.local')
+			return {
+				path: decodeURIComponent(target.pathname.slice(1)),
+				hash: target.hash,
+				fragment: decodeURIComponent(target.hash.slice(1)),
+			};
+	} catch {
+		// An invalid link cannot refer to a bundle document.
+	}
+}
+
+export function lessonNoteSections(
+	content: string,
+	noteFile: string,
+	sourceFile: string,
+) {
+	const headings = knowledgeHeadings(content);
+	let headingIndex = 0;
+	let section:
+		{ heading: (typeof headings)[number]; tokens: Token[] } | undefined;
+	const sections: NonNullable<typeof section>[] = [];
+	for (const token of lexer(content)) {
+		if (token.type === 'heading') {
+			const heading = headings[headingIndex++];
+			section = heading.level > 1 ? { heading, tokens: [] } : undefined;
+			if (section) sections.push(section);
+		} else {
+			section?.tokens.push(token);
+		}
+	}
+	return sections.flatMap(({ heading, tokens }) => {
+		const anchors = new Set<string>();
+		walkTokens(tokens, (token) => {
+			if (token.type !== 'link') return;
+			const target = bundleLink(token.href, noteFile);
+			if (target?.path === sourceFile) anchors.add(target.fragment);
+		});
+		return anchors.size
+			? [
+					{
+						file: noteFile,
+						id: heading.id,
+						title: heading.title,
+						sourceAnchors: [...anchors],
+						content: tokens
+							.map((token) => token.raw)
+							.join('')
+							.trim(),
+					},
+				]
+			: [];
+	});
+}
+
 export function renderKnowledgeMarkdown(
 	content: string,
 	bundleId: string,
@@ -30,14 +88,9 @@ export function renderKnowledgeMarkdown(
 ) {
 	const linked = content.replace(/\]\(([^)]+)\)/g, (match, href: string) => {
 		if (/^(?:https?:|#)/i.test(href)) return match;
-		let target: URL, path: string;
-		try {
-			target = new URL(href, `https://bundle.local/${file}`);
-			path = decodeURIComponent(target.pathname.slice(1));
-		} catch {
-			return match;
-		}
-		if (target.origin !== 'https://bundle.local') return match;
+		const target = bundleLink(href, file);
+		if (!target) return match;
+		const { path } = target;
 		if (files.includes(path))
 			return `](${classroomDocumentUrl(bundleId, path, sessionId)}${target.hash})`;
 		if (/^assets\/(?:figures\/)?[a-zA-Z0-9-]+\.png$/.test(path))

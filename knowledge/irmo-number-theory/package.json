@@ -6,16 +6,8 @@
   "kind": "study-guide",
   "index": "index.md",
   "studyNotes": [
-    {
-      "file": "pen-volume-1/chapter-2-articles/methods.md",
-      "label": "Project PEN · Volume 1",
-      "description": "10 articles · Congruences and proof techniques"
-    },
-    {
-      "file": "pen-volume-2/chapter-2-articles/methods.md",
-      "label": "Project PEN · Volume 2",
-      "description": "10 articles · Orders, residues and divisibility"
-    }
+    "pen-volume-1/chapter-2-articles/methods.md",
+    "pen-volume-2/chapter-2-articles/methods.md"
   ],
   "files": [
     "index.md",

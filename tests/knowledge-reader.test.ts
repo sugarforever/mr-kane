@@ -217,23 +217,32 @@ it('reads saved IrMO 2009 methods without opening a coach and links all ten prob
 	expect(await listMathSessions()).toEqual([]);
 });
 
-it('surfaces study notes above the source directory and preserves the bundle session', async () => {
+it('renders inline notes only for the current PEN lesson and keeps the bundle session', async () => {
 	dir = await mkdtemp(join(tmpdir(), 'kane-reader-study-notes-'));
 	vi.stubEnv('MR_KANE_DATA_DIR', dir);
 	const bundle = 'irmo-number-theory';
 	const session = await createMathSession({ knowledgeBundleId: bundle });
-	const file = 'pen-volume-2/chapter-2-articles/methods';
-	const data = await load(at(bundle, file, `?session=${session.id}`));
+	const chapter = 'pen-volume-2/chapter-2-articles';
+	const data = await load(at(bundle, `${chapter}/2-03-minimum-prime-divisors`, `?session=${session.id}`));
 	const { body } = render(Reader, { props: { data, form: null } });
-	const notes = body.match(/<nav[^>]*aria-label="Study notes"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-	expect(notes).toContain('Project PEN · Volume 1');
-	expect(notes).toContain('Project PEN · Volume 2');
-	expect(notes).toContain(`href="/classroom/${bundle}/${file}?session=${session.id}#reading-content" aria-current="page"`);
-	expect(notes).toContain('Sections in this document');
-	const sourceDirectory = body.match(/<nav[^>]*aria-label="Bundle contents"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-	expect(sourceDirectory).toContain('Chapter 1 · Problems');
-	expect(sourceDirectory).not.toContain('/chapter-2-articles/methods');
-	expect(body.indexOf('aria-label="Study notes"')).toBeLessThan(body.indexOf('aria-label="Bundle contents"'));
+	const notes = body.match(/<aside[^>]*aria-label="Study notes"[^>]*>([\s\S]*?)<\/aside>/)?.[1];
+	expect(notes ?? '').toContain('Force the order using the least prime divisor');
+	expect(notes).not.toContain('Pair complementary fractional parts');
+	expect(notes).toContain(`href="/classroom/${bundle}/${chapter}/methods?session=${session.id}#2-3-minimum-prime-divisors"`);
+	expect(body.indexOf('aria-label="Study notes"')).toBeGreaterThan(body.indexOf('id="reading-content"'));
+});
+
+it('matches individual IrMO problems and AoPS sections through their source links', async () => {
+	const paper = await load(at('irmo-past-papers', '2000-2009/2009'));
+	expect(paper.lessonNotes.map(({ sourceAnchors }) => sourceAnchors)).toEqual(
+		Array.from({ length: 10 }, (_, index) => [`problem-${index + 1}`]),
+	);
+	expect(paper.lessonNotes[2].content).toContain('integer congruences');
+	const chapter = await load(at('aops-v1', 'chapters/05-using-the-integers'));
+	expect(chapter.lessonNotes.map(({ title }) => title)).toEqual(['Work with remainders or prime factors']);
+	expect(chapter.lessonNotes[0].sourceAnchors).toContain('5-4-modular-arithmetic');
+	const home = await load(at('irmo-number-theory'));
+	expect(home.lessonNotes).toEqual([]);
 });
 
 it('redirects legacy reader URLs for registered files and preserves the session', async () => {

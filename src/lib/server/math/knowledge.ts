@@ -1,7 +1,7 @@
 import { readFile, readdir, realpath } from 'node:fs/promises';
 import { resolve, join, sep } from 'node:path';
 import { z } from 'zod';
-import { knowledgeHeadings } from '$lib/knowledge-markdown';
+import { knowledgeHeadings, lessonNoteSections } from '$lib/knowledge-markdown';
 import type { KnowledgeBundle } from '$lib/knowledge';
 
 const root = resolve('knowledge');
@@ -17,15 +17,7 @@ const manifestSchema = z.object({
 	kind: z.enum(['textbook', 'study-guide', 'problem-set']),
 	index: relativeFile,
 	files: z.array(relativeFile),
-	studyNotes: z
-		.array(
-			z.object({
-				file: relativeFile,
-				label: z.string().min(1),
-				description: z.string().min(1),
-			}),
-		)
-		.default([]),
+	studyNotes: z.array(relativeFile).default([]),
 	attribution: z.string(),
 	source: z.string(),
 });
@@ -37,7 +29,7 @@ export async function getKnowledgeBundle(id: string) {
 	);
 	if (manifest.id !== id || !manifest.files.includes(manifest.index))
 		throw new Error('Invalid knowledge package.');
-	const notes = new Set(manifest.studyNotes.map((note) => note.file));
+	const notes = new Set(manifest.studyNotes);
 	if (
 		notes.size !== manifest.studyNotes.length ||
 		[...notes].some(
@@ -151,4 +143,20 @@ export async function knowledgeContents(id: string) {
 		studyNotes: manifest.studyNotes,
 		entries,
 	};
+}
+
+export async function readLessonNotes(
+	id: string,
+	sourceFile: string,
+	studyNotes: string[],
+) {
+	return (
+		await Promise.all(
+			studyNotes.map(async (file) => {
+				if (file === sourceFile) return [];
+				const content = await readFile(await packagePath(id, file), 'utf8');
+				return lessonNoteSections(content, file, sourceFile);
+			}),
+		)
+	).flat();
 }

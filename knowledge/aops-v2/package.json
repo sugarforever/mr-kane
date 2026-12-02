@@ -6,11 +6,7 @@
   "kind": "textbook",
   "index": "index.md",
   "studyNotes": [
-    {
-      "file": "methods.md",
-      "label": "AoPS Volume 2",
-      "description": "6 techniques · Advanced problem solving"
-    }
+    "methods.md"
   ],
   "files": [
     "index.md",

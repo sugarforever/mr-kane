@@ -17,4 +17,4 @@ In the app use `knowledge_bundles`, `knowledge_read`, and `knowledge_image`. Rea
 
 Adding a package requires a unique folder/id and manifest with a Markdown index and an explicit Markdown file list. The application discovers manifests without a hardcoded UI catalog. Register only trusted, reviewed local content. The image reader accepts PNGs in `assets/` or `assets/figures/`.
 
-To feature a reference document in the reader’s **Study notes** menu, add its `file`, short `label`, and `description` to the optional `studyNotes` manifest array. The file must also appear in `files`. The order of the array sets the order of the shortcuts.
+To show reference material beside a lesson, register its Markdown path in both `studyNotes` and `files`. Use a heading for each note and link to the lesson from that section. Link to a specific heading when the note applies to one problem or subsection of a longer lesson.

@@ -1,15 +1,13 @@
 import { recordingAccess } from '$lib/server/recording-http';
 import { error, redirect } from '@sveltejs/kit';
 import { configured } from '$lib/server/agent';
-import {
-	classroomDocumentUrl,
-	knowledgeFileForPath,
-} from '$lib/knowledge';
+import { classroomDocumentUrl, knowledgeFileForPath } from '$lib/knowledge';
 import type { RequestEvent } from './$types';
 import {
 	knowledgeContents,
 	getKnowledgeBundle,
 	readKnowledgeDocument,
+	readLessonNotes,
 } from '$lib/server/math/knowledge';
 import {
 	createMathSession,
@@ -49,6 +47,11 @@ export async function load({ params, url }) {
 	return {
 		contents,
 		document,
+		lessonNotes: await readLessonNotes(
+			params.bundle,
+			file,
+			contents.studyNotes,
+		),
 		sessionId: coachSession?.id ?? null,
 		coachSession,
 		aiConfigured: configured(),

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { replaceState } from '$app/navigation';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import type { MathSession } from '$lib/math';
@@ -22,7 +22,11 @@
 	let { data, form = null } = $props();
 	let coachSession = $state(untrack(() => form?.session ?? data.coachSession));
 	let coachDraft = $state(untrack(() => form?.prompt ?? ''));
-	let coachOpen = $state(untrack(() => !!coachSession));
+	let coachOpen = $state(
+		untrack(
+			() => !!form?.session || (!!coachSession && !data.lessonNotes.length),
+		),
+	);
 	let coachDraftFile = untrack(() =>
 		form?.prompt ? data.document.file : null,
 	);
@@ -46,7 +50,7 @@
 			) {
 				currentBundle = bundle;
 				coachSession = incoming;
-				coachOpen = !!incoming;
+				coachOpen = !!incoming && !data.lessonNotes.length;
 				coachDraft = '';
 				coachDraftFile = null;
 				coachNotice = '';
@@ -116,12 +120,11 @@
 		if (opener?.isConnected) opener.focus({ preventScroll: true });
 	}
 	const entries = $derived(data.contents.entries);
-	const studyNotes = $derived(data.contents.studyNotes);
-	const noteFiles = $derived(new Set(studyNotes.map((note) => note.file)));
+	const noteFiles = $derived(new Set(data.contents.studyNotes));
 	const sourceEntries = $derived(
 		entries.filter((entry) => !noteFiles.has(entry.file)),
 	);
-	const tree = $derived(knowledgeTree(sourceEntries));
+	const tree = $derived(knowledgeTree(entries));
 	const currentIndex = $derived(
 		sourceEntries.findIndex((entry) => entry.file === data.document.file),
 	);
@@ -139,6 +142,46 @@
 			sessionId,
 		),
 	);
+	let activeAnchor = $state('');
+	const noteAnchors = $derived(
+		data.document.headings
+			.map(({ id }) => id)
+			.filter((id) =>
+				data.lessonNotes.some((note) => note.sourceAnchors.includes(id)),
+			),
+	);
+	const selectedAnchor = $derived(
+		noteAnchors.includes(activeAnchor) ? activeAnchor : (noteAnchors[0] ?? ''),
+	);
+	const lessonNotes = $derived(
+		data.lessonNotes.filter(
+			(note) =>
+				note.sourceAnchors.includes('') ||
+				note.sourceAnchors.includes(selectedAnchor),
+		),
+	);
+	function followReading() {
+		if (!noteAnchors.length) return;
+		let anchor = noteAnchors[0];
+		for (const id of noteAnchors) {
+			const heading = document.getElementById(id);
+			if (heading && heading.getBoundingClientRect().top <= 160) anchor = id;
+		}
+		activeAnchor = anchor;
+	}
+	function followAnchor() {
+		const match = noteAnchors.find(
+			(id) =>
+				location.hash === `#${id}` ||
+				location.hash === `#${encodeURIComponent(id)}`,
+		);
+		if (match) activeAnchor = match;
+		else followReading();
+	}
+	afterNavigate(() => {
+		void tick().then(followAnchor);
+	});
+
 	function documentUrl(file: string) {
 		return classroomDocumentUrl(data.contents.id, file, sessionId);
 	}
@@ -149,6 +192,8 @@
 		return `?/chat${session}`;
 	}
 </script>
+
+<svelte:window onscroll={followReading} onhashchange={followAnchor} />
 
 {#snippet sectionLinks(file: string)}
 	{#if file === data.document.file && sections.length}
@@ -221,38 +266,23 @@
 					><MessageCircle class="size-4" />Chat with coach</Button
 				>
 			</form>
+			{#if coachOpen && lessonNotes.length}
+				<Button variant="ghost" onclick={() => (coachOpen = false)}>
+					<NotebookText class="size-4" />Study notes
+				</Button>
+			{/if}
 		</nav>
 		{#if coachNotice}<p role="alert">{coachNotice}</p>{/if}
 	</div>
-	<div class="reading-layout" class:with-coach={coachOpen}>
+	<div
+		class="reading-layout"
+		class:with-side-panel={coachOpen || lessonNotes.length > 0}
+		class:with-notes={!coachOpen && lessonNotes.length > 0}
+	>
 		<aside class="contents-panel">
-			{#if studyNotes.length}
-				<nav class="study-notes" aria-label="Study notes">
-					<h2><NotebookText class="size-4" aria-hidden="true" />Study notes</h2>
-					<ul>
-						{#each studyNotes as note (note.file)}
-							<li>
-								<a
-									class="study-note-link"
-									href={`${documentUrl(note.file)}#reading-content`}
-									aria-current={note.file === data.document.file
-										? 'page'
-										: undefined}
-									class:selected={note.file === data.document.file}
-								>
-									<strong>{note.label}</strong>
-									<small>{note.description}</small>
-								</a>
-								{@render sectionLinks(note.file)}
-							</li>
-						{/each}
-					</ul>
-				</nav>
-			{/if}
 			<details open>
 				<summary
-					>Bundle contents <span>{sourceEntries.length} documents</span
-					></summary
+					>Bundle contents <span>{entries.length} documents</span></summary
 				>
 				<nav aria-label="Bundle contents">
 					{@render contents(tree)}
@@ -285,6 +315,29 @@
 			{/if}
 			<footer>{data.contents.attribution}</footer>
 		</main>
+		{#if lessonNotes.length && !coachOpen}
+			<aside class="lesson-notes" aria-label="Study notes">
+				<h2><NotebookText class="size-4" aria-hidden="true" />Study notes</h2>
+				{#each lessonNotes as note (`${note.file}#${note.id}`)}
+					<section>
+						<h3>{note.title}</h3>
+						<div class="source-prose note-prose">
+							{@html renderKnowledgeMarkdown(
+								note.content,
+								data.contents.id,
+								note.file,
+								entries.map((entry) => entry.file),
+								sessionId,
+							)}
+						</div>
+						<a
+							class="full-notes-link"
+							href={`${documentUrl(note.file)}#${note.id}`}>Open full notes</a
+						>
+					</section>
+				{/each}
+			</aside>
+		{/if}
 		{#if coachSession}
 			<aside
 				class="coach-panel"
@@ -389,7 +442,7 @@
 		overflow: hidden;
 	}
 	@media (min-width: 960px) {
-		.reading-layout.with-coach {
+		.reading-layout.with-side-panel {
 			grid-template-columns: minmax(13rem, 19rem) minmax(0, 1fr) clamp(
 					20rem,
 					29vw,
@@ -407,6 +460,68 @@
 			border-radius: 0;
 		}
 	}
+	.lesson-notes {
+		min-width: 0;
+		align-self: start;
+		background: var(--background);
+		border-left: 1px solid var(--separator);
+		padding: 1.25rem 1rem;
+	}
+	.lesson-notes > h2 {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.85rem;
+		font-weight: 650;
+		margin-bottom: 0.8rem;
+	}
+	.lesson-notes section {
+		padding: 0.85rem 0;
+		border-top: 1px solid var(--separator);
+	}
+	.lesson-notes section h3 {
+		font-size: 1.1rem;
+		font-weight: 650;
+		line-height: 1.35;
+	}
+	.note-prose {
+		font-size: 0.875rem;
+		line-height: 1.65;
+	}
+	.full-notes-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		font-size: 0.8rem;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	@media (min-width: 960px) {
+		.lesson-notes {
+			position: sticky;
+			top: 0;
+			max-height: 100dvh;
+			overflow: auto;
+		}
+	}
+	@media (max-width: 959px) {
+		.reading-layout.with-notes {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.with-notes .contents-panel {
+			position: static;
+			max-height: 12rem;
+			border-right: 0;
+			border-bottom: 1px solid var(--separator);
+		}
+		.lesson-notes {
+			grid-row: 2;
+			border-left: 0;
+			border-bottom: 1px solid var(--separator);
+			max-height: min(48dvh, 26rem);
+			overflow: auto;
+		}
+	}
 	.contents-panel {
 		border-right: 1px solid var(--separator);
 		padding: 1.4rem 1rem;
@@ -416,37 +531,6 @@
 		top: 0;
 		max-height: 100dvh;
 		overflow: auto;
-	}
-	.study-notes {
-		margin: 0 0 1rem;
-		padding: 0 0 1rem;
-		border-bottom: 1px solid var(--separator);
-	}
-	.study-notes h2 {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		margin: 0 0.6rem 0.65rem;
-		font-size: 0.875rem;
-		font-weight: 650;
-	}
-	.study-notes > ul {
-		display: grid;
-		gap: 0.35rem;
-	}
-	.contents-panel .study-note-link {
-		min-height: 2.75rem;
-		border: 1px solid var(--border);
-		background: var(--background);
-	}
-	.study-note-link strong,
-	.study-note-link small {
-		display: block;
-	}
-	.study-note-link small {
-		color: var(--muted-foreground);
-		font-size: 0.72rem;
-		margin-top: 0.12rem;
 	}
 	summary {
 		font-weight: 650;
