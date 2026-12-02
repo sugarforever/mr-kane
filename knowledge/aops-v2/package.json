@@ -7,6 +7,7 @@
   "index": "index.md",
   "files": [
     "index.md",
+    "methods.md",
     "chapters/00-prove-it.md",
     "chapters/01-logarithms.md",
     "chapters/02-not-just-for-right-triangles.md",

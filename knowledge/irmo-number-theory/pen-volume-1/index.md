@@ -10,6 +10,8 @@ Edited by members (2008∼): Daniel Kohen (Argentina), David Kotik (Canada), Soo
 
 ## Contents
 
+[Concepts and methods](chapter-2-articles/methods.md)
+
 1. [Chapter 1 · Problems](chapter-1-problems.md) — ten problems from the PEN collection (p. 1)
 2. [Chapter 2 · Articles](chapter-2-articles/index.md) — one article solving each problem (p. 3)
    - [2.1 Increasing multiplicative functions](chapter-2-articles/2-01-increasing-multiplicative-functions.md) (p. 3)

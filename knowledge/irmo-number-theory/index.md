@@ -6,8 +6,8 @@ The [Irish Mathematical Olympiad number theory page](https://www.irmo.ie/number_
 
 | Book | Chapters | Topics |
 | --- | --- | --- |
-| [PEN Volume 1, No. 1 (Fall 2008)](pen-volume-1/index.md) | [Problems](pen-volume-1/chapter-1-problems.md) · [Articles](pen-volume-1/chapter-2-articles/index.md) | Multiplicative functions, Diophantine equations, Schur's theorem, quadratic residues, the divisor function, Vieta jumping, binomial congruences, partitions, primitive roots |
-| [PEN Volume 2, No. 1 (Spring 2009)](pen-volume-2/index.md) | [Problems](pen-volume-2/chapter-1-problems.md) · [Articles](pen-volume-2/chapter-2-articles/index.md) | Functional equations, floor-sum identities, orders and least prime divisors, lifting the exponent, power towers, quadratic residues, Wolstenholme's theorem, binomial sums, consecutive integers |
+| [PEN Volume 1, No. 1 (Fall 2008)](pen-volume-1/index.md) | [Problems](pen-volume-1/chapter-1-problems.md) · [Articles](pen-volume-1/chapter-2-articles/index.md) · [Methods](pen-volume-1/chapter-2-articles/methods.md) | Multiplicative functions, Diophantine equations, Schur's theorem, quadratic residues, the divisor function, Vieta jumping, binomial congruences, partitions, primitive roots |
+| [PEN Volume 2, No. 1 (Spring 2009)](pen-volume-2/index.md) | [Problems](pen-volume-2/chapter-1-problems.md) · [Articles](pen-volume-2/chapter-2-articles/index.md) · [Methods](pen-volume-2/chapter-2-articles/methods.md) | Functional equations, floor-sum identities, orders and least prime divisors, lifting the exponent, power towers, quadratic residues, Wolstenholme's theorem, binomial sums, consecutive integers |
 
 ## How each book is organised
 

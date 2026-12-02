@@ -10,6 +10,8 @@ With contributors: Alexander Remorov (Canada), Darij Grinberg (Germany), Harun S
 
 ## Contents
 
+[Concepts and methods](chapter-2-articles/methods.md)
+
 1. [Chapter 1 · Problems](chapter-1-problems.md) — ten problem sets from the PEN collection (p. 1)
 2. [Chapter 2 · Articles](chapter-2-articles/index.md) — one article solving each problem set (p. 3)
    - [2.1 Three Ways to Attack a Functional Equation](chapter-2-articles/2-01-three-ways-to-attack-a-functional-equation.md) (p. 3)

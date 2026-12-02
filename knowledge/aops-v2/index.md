@@ -1,6 +1,6 @@
 # Volume 2: And Beyond
 
-[Source front and back matter](front-and-back-matter.md)
+[Concepts and methods](methods.md) · [Source front and back matter](front-and-back-matter.md)
 
 | ID | Chapter | Printed pages |
 |---|---|---|
