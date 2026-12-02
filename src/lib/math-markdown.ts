@@ -19,7 +19,13 @@ function safeLink(href: string) {
 		/^\/api\/math\/(?:library|knowledge)\/[\w/.-]+\.png$/.test(href)
 	);
 }
-type MarkdownOptions = { headingIds?: string[]; sourceDetails?: boolean };
+type MarkdownOptions = {
+	headingIds?: string[];
+	sourceDetails?: boolean;
+	classroomSession?: { bundleId: string; sessionId: string };
+	/** App-authored markup to place beside a heading. */
+	trustedHeadingAction?: (id: string, depth: number) => string | undefined;
+};
 function markdown(options: MarkdownOptions = {}) {
 	let headingIndex = 0;
 	return new Marked({
@@ -40,13 +46,28 @@ function markdown(options: MarkdownOptions = {}) {
 			},
 			heading({ tokens, depth }) {
 				const id = options.headingIds?.[headingIndex++];
-				return `<h${depth}${id ? ` id="${escape(id)}"` : ''}>${this.parser.parseInline(tokens)}</h${depth}>\n`;
+				const heading = `<h${depth}${id ? ` id="${escape(id)}"` : ''}>${this.parser.parseInline(tokens)}</h${depth}>`;
+				const action = id && options.trustedHeadingAction?.(id, depth);
+				return action
+					? `<div class="knowledge-heading-row">${heading}${action}</div>\n`
+					: `${heading}\n`;
 			},
 			link({ href, tokens }) {
 				const label = this.parser.parseInline(tokens);
-				return safeLink(href)
-					? `<a href="${escape(href)}"${/^https?:\/\//i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${label}</a>`
-					: label;
+				if (!safeLink(href)) return label;
+				const session = options.classroomSession;
+				if (session && href.startsWith('/classroom/')) {
+					const url = new URL(href, 'https://reader.local');
+					const bundle = `/classroom/${encodeURIComponent(session.bundleId)}`;
+					if (
+						url.pathname === bundle ||
+						url.pathname.startsWith(bundle + '/')
+					) {
+						url.searchParams.set('session', session.sessionId);
+						href = url.pathname + url.search + url.hash;
+					}
+				}
+				return `<a href="${escape(href)}"${/^https?:\/\//i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${label}</a>`;
 			},
 			image({ href, text }) {
 				return /^\/api\/math\/(?:library|knowledge)\/[\w/-]+\.png$/.test(href)

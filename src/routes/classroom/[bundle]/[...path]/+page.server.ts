@@ -1,6 +1,11 @@
 import { recordingAccess } from '$lib/server/recording-http';
 import { error, redirect } from '@sveltejs/kit';
-import { classroomDocumentUrl, knowledgeFileForPath } from '$lib/knowledge';
+import { configured } from '$lib/server/agent';
+import {
+	classroomDocumentUrl,
+	isIrmo2009Problem,
+	knowledgeFileForPath,
+} from '$lib/knowledge';
 import type { RequestEvent } from './$types';
 import {
 	knowledgeContents,
@@ -19,7 +24,7 @@ async function bundleSession(id: string, bundle: string) {
 		const session = await getMathSession(id);
 		if (session.knowledgeBundleId !== bundle)
 			error(400, 'This conversation belongs to another bundle.');
-		return session.id;
+		return session;
 	} catch (e) {
 		if (e instanceof MathStudyError) error(e.status, e.message);
 		throw e;
@@ -42,11 +47,13 @@ export async function load({ params, url }) {
 	const document = await readKnowledgeDocument(params.bundle, file).catch(
 		unavailable,
 	);
-	const sessionId = id ? await bundleSession(id, params.bundle) : null;
+	const coachSession = id ? await bundleSession(id, params.bundle) : null;
 	return {
 		contents,
 		document,
-		sessionId,
+		sessionId: coachSession?.id ?? null,
+		coachSession,
+		aiConfigured: configured(),
 		canExtract: irmo2009ExtractionPrompt(params.bundle, file) !== null,
 	};
 }
@@ -64,15 +71,29 @@ async function openCoach(
 		error(404, 'Knowledge bundle not found.');
 	}
 	if (!file) error(404, 'Document not found.');
-	if (extract && !irmo2009ExtractionPrompt(params.bundle, file))
-		error(404, 'Extraction is unavailable for this document.');
+	let problem: string | null = null;
+	if (extract) {
+		if (!irmo2009ExtractionPrompt(params.bundle, file))
+			error(404, 'Extraction is unavailable for this document.');
+		const form = await request
+			.formData()
+			.catch(() => error(400, 'Invalid extraction request.'));
+		const selected = form.get('problem');
+		if (selected !== null && !isIrmo2009Problem(selected))
+			error(400, 'Choose a problem from 1 to 10.');
+		problem = selected;
+	}
 	const existing = url.searchParams.get('session');
-	const id = existing
+	const session = existing
 		? await bundleSession(existing, params.bundle)
-		: (await createMathSession({ knowledgeBundleId: params.bundle })).id;
-	const query = new URLSearchParams({ session: id, reading: file });
-	if (extract) query.set('intent', 'extract');
-	redirect(303, `/classroom?${query}`);
+		: await createMathSession({ knowledgeBundleId: params.bundle });
+	const document = extract
+		? null
+		: await readKnowledgeDocument(params.bundle, file);
+	const prompt = document
+		? `Help me understand ${document.title} (${file}) from this bundle.${session.learner.goal ? ` My goal: ${session.learner.goal}` : ''}`
+		: irmo2009ExtractionPrompt(params.bundle, file, problem);
+	return { session, prompt };
 }
 
 export const actions = {

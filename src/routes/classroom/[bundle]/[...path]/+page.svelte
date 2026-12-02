@@ -1,6 +1,12 @@
 <script lang="ts">
+	import { enhance, type SubmitFunction } from '$app/forms';
+	import { replaceState } from '$app/navigation';
+	import { page } from '$app/state';
+	import { tick, untrack } from 'svelte';
+	import type { MathSession } from '$lib/math';
 	import Brand from '$lib/Brand.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import ReaderCoach from '$lib/components/ReaderCoach.svelte';
+	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import {
 		BookOpen,
 		MessageCircle,
@@ -10,10 +16,138 @@
 		Sparkles,
 	} from '@lucide/svelte';
 	import { knowledgeTree, type KnowledgeNode } from '$lib/knowledge-tree';
-	import { renderKnowledgeMarkdown } from '$lib/knowledge-markdown';
+	import {
+		knowledgeExtractionFormId,
+		renderKnowledgeMarkdown,
+	} from '$lib/knowledge-markdown';
 	import { classroomDocumentUrl } from '$lib/knowledge';
 	import 'katex/dist/katex.min.css';
-	let { data } = $props();
+	let { data, form = null } = $props();
+	let coachSession = $state(untrack(() => form?.session ?? data.coachSession));
+	let coachDraft = $state(untrack(() => form?.prompt ?? ''));
+	let coachOpen = $state(untrack(() => !!coachSession));
+	let coachDraftFile = untrack(() =>
+		form?.prompt ? data.document.file : null,
+	);
+	let openingCoach = $state(false);
+	let coachNotice = $state('');
+	let currentBundle = untrack(() => data.contents.id);
+	let opener: HTMLElement | null = null;
+	let openedProblem: FormDataEntryValue | null = null;
+	const problemButtonClass = buttonVariants({ variant: 'outline', size: 'sm' });
+	const sessionId = $derived(
+		coachSession?.knowledgeBundleId === data.contents.id
+			? coachSession.id
+			: data.sessionId,
+	);
+
+	$effect(() => {
+		const incoming = data.coachSession;
+		const bundle = data.contents.id;
+		untrack(() => {
+			if (
+				bundle !== currentBundle ||
+				(incoming && incoming.id !== coachSession?.id)
+			) {
+				currentBundle = bundle;
+				coachSession = incoming;
+				coachOpen = !!incoming;
+				coachDraft = '';
+				coachDraftFile = null;
+				coachNotice = '';
+				opener = null;
+				openedProblem = null;
+			}
+		});
+	});
+
+	const openCoach: SubmitFunction<{
+		session: MathSession;
+		prompt: string | null;
+	}> = ({ action, cancel, submitter, formData }) => {
+		if (openingCoach) {
+			cancel();
+			return;
+		}
+		const file = data.document.file;
+		if (
+			action.searchParams.has('/chat') &&
+			coachSession &&
+			coachDraftFile === file
+		) {
+			cancel();
+			opener = submitter;
+			openedProblem = null;
+			coachOpen = true;
+			void tick().then(focusCoach);
+			return;
+		}
+		const path = location.pathname;
+		const previousSessionId = sessionId;
+		openingCoach = true;
+		coachNotice = '';
+		return async ({ result }) => {
+			openingCoach = false;
+			if (location.pathname !== path || sessionId !== previousSessionId) return;
+			if (result.type !== 'success' || !result.data) {
+				coachNotice =
+					result.type === 'error'
+						? result.error.message
+						: 'The classroom coach could not open. Please try again.';
+				return;
+			}
+			opener = submitter;
+			openedProblem = formData.get('problem');
+			const anchor =
+				typeof openedProblem === 'string'
+					? document.getElementById(`problem-${openedProblem}`)
+					: null;
+			const previousTop = anchor?.getBoundingClientRect().top;
+			if (coachSession?.id !== result.data.session.id)
+				coachSession = result.data.session;
+			coachDraft = result.data.prompt ?? '';
+			coachDraftFile = file;
+			coachOpen = true;
+			const url = new URL(location.href);
+			url.searchParams.set('session', result.data.session.id);
+			await replaceState(url, page.state);
+			await tick();
+			if (previousTop !== undefined) {
+				const currentAnchor = document.getElementById(
+					`problem-${openedProblem}`,
+				);
+				if (currentAnchor)
+					window.scrollBy(
+						0,
+						currentAnchor.getBoundingClientRect().top - previousTop,
+					);
+			}
+			focusCoach();
+		};
+	};
+
+	function focusCoach() {
+		const input = document.querySelector<HTMLTextAreaElement>(
+			'#reader-coach-message',
+		);
+		const target =
+			input && !input.disabled
+				? input
+				: document.getElementById('reader-coach-title');
+		target?.focus({ preventScroll: true });
+	}
+
+	async function closeCoach() {
+		coachOpen = false;
+		await tick();
+		const problemButton =
+			typeof openedProblem === 'string'
+				? document.getElementById(`problem-${openedProblem}`)
+						?.nextElementSibling
+				: null;
+		const target = opener?.isConnected ? opener : problemButton;
+		if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+	}
 	const entries = $derived(data.contents.entries);
 	const tree = $derived(knowledgeTree(entries));
 	const currentIndex = $derived(
@@ -30,15 +164,16 @@
 			data.contents.id,
 			data.document.file,
 			entries.map((e) => e.file),
-			data.sessionId,
+			sessionId,
+			data.canExtract ? problemButtonClass : undefined,
 		),
 	);
 	function documentUrl(file: string) {
-		return classroomDocumentUrl(data.contents.id, file, data.sessionId);
+		return classroomDocumentUrl(data.contents.id, file, sessionId);
 	}
 	function coachAction(action: 'chat' | 'extract') {
-		const session = data.sessionId
-			? `&${new URLSearchParams({ session: data.sessionId })}`
+		const session = sessionId
+			? `&${new URLSearchParams({ session: sessionId })}`
 			: '';
 		return `?/${action}${session}`;
 	}
@@ -100,21 +235,27 @@
 				href={documentUrl(data.document.file)}
 				aria-current="page"><BookOpen class="size-4" />Read original</a
 			>
-			<form method="POST" action={coachAction('chat')}>
+			<form method="POST" action={coachAction('chat')} use:enhance={openCoach}>
 				<Button variant="ghost" type="submit"
 					><MessageCircle class="size-4" />Chat with coach</Button
 				>
 			</form>
 			{#if data.canExtract}
-				<form method="POST" action={coachAction('extract')}>
+				<form
+					id={knowledgeExtractionFormId}
+					method="POST"
+					action={coachAction('extract')}
+					use:enhance={openCoach}
+				>
 					<Button variant="ghost" type="submit"
 						><Sparkles class="size-4" />Extract concepts and methods</Button
 					>
 				</form>
 			{/if}
 		</nav>
+		{#if coachNotice}<p role="alert">{coachNotice}</p>{/if}
 	</div>
-	<div class="reading-layout">
+	<div class="reading-layout" class:with-coach={coachOpen}>
 		<aside class="contents-panel">
 			<details open>
 				<summary
@@ -146,6 +287,25 @@
 			</nav>
 			<footer>{data.contents.attribution}</footer>
 		</main>
+		{#if coachSession}
+			<aside
+				class="coach-panel"
+				aria-label="Classroom coach"
+				hidden={!coachOpen}
+			>
+				{#key coachSession.id}
+					<ReaderCoach
+						bind:session={
+							() => coachSession!, (value) => (coachSession = value)
+						}
+						bind:draft={coachDraft}
+						configured={data.aiConfigured}
+						title={data.document.title}
+						close={closeCoach}
+					/>
+				{/key}
+			</aside>
+		{/if}
 	</div>
 </div>
 
@@ -216,6 +376,38 @@
 		border-top: 1px solid var(--separator);
 		max-width: 96rem;
 		margin: auto;
+	}
+	.coach-panel:not([hidden]) {
+		display: flex;
+		flex-direction: column;
+		position: fixed;
+		inset: auto 0.5rem 0.5rem auto;
+		z-index: 20;
+		width: min(25rem, calc(100vw - 1rem));
+		height: min(70dvh, 38rem);
+		background: var(--background);
+		border: 1px solid var(--border);
+		border-radius: 0.8rem;
+		overflow: hidden;
+	}
+	@media (min-width: 960px) {
+		.reading-layout.with-coach {
+			grid-template-columns: minmax(13rem, 19rem) minmax(0, 1fr) clamp(
+					20rem,
+					29vw,
+					27rem
+				);
+		}
+		.coach-panel:not([hidden]) {
+			position: sticky;
+			inset: 0 auto auto;
+			align-self: start;
+			z-index: auto;
+			width: auto;
+			height: 100dvh;
+			border-width: 0 0 0 1px;
+			border-radius: 0;
+		}
 	}
 	.contents-panel {
 		border-right: 1px solid var(--separator);
@@ -317,6 +509,17 @@
 		font-weight: 650;
 		margin: 2rem 0 1rem;
 		scroll-margin-top: 1rem;
+	}
+	.source-prose :global(.knowledge-heading-row) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: 1rem;
+		row-gap: 0.35rem;
+		margin: 2rem 0 1rem;
+	}
+	.source-prose :global(.knowledge-heading-row h3) {
+		margin: 0;
 	}
 	.source-prose :global(p) {
 		margin: 1rem 0;

@@ -1,6 +1,23 @@
 import { lexer, type Tokens } from 'marked';
 import { renderMathMarkdown } from './math-markdown';
-import { classroomDocumentUrl } from './knowledge';
+import { classroomDocumentUrl, isIrmo2009Problem } from './knowledge';
+
+export const knowledgeExtractionFormId = 'knowledge-extraction';
+
+function problemExtractionButton(
+	id: string,
+	depth: number,
+	buttonClass: string,
+	sessionId?: string | null,
+) {
+	if (depth !== 3 || !id.startsWith('problem-')) return;
+	const problem = id.slice('problem-'.length);
+	if (!isIrmo2009Problem(problem)) return;
+	const session = sessionId
+		? `&amp;${new URLSearchParams({ session: sessionId })}`
+		: '';
+	return `<button type="submit" class="${buttonClass}" data-slot="button" form="${knowledgeExtractionFormId}" name="problem" value="${problem}" formaction="?/extract${session}#${id}" aria-label="Extract concepts and methods for Problem ${problem}">Extract concepts and methods</button>`;
+}
 
 export function knowledgeHeadings(content: string) {
 	const seen = new Map<string, number>();
@@ -27,6 +44,7 @@ export function renderKnowledgeMarkdown(
 	file: string,
 	files: string[],
 	sessionId?: string | null,
+	problemButtonClass?: string,
 ) {
 	const linked = content.replace(/\]\(([^)]+)\)/g, (match, href: string) => {
 		if (/^(?:https?:|#)/i.test(href)) return match;
@@ -47,5 +65,16 @@ export function renderKnowledgeMarkdown(
 	return renderMathMarkdown(linked, {
 		headingIds: knowledgeHeadings(content).map((h) => h.id),
 		sourceDetails: true,
+		trustedHeadingAction: problemButtonClass
+			? (id, depth) =>
+					problemExtractionButton(
+						id,
+						depth,
+						problemButtonClass
+							.replaceAll('&', '&amp;')
+							.replaceAll('"', '&quot;'),
+						sessionId,
+					)
+			: undefined,
 	});
 }

@@ -37,6 +37,7 @@ export async function loadStudyPage(url: URL, classroom: boolean) {
 					readingPrompt = irmo2009ExtractionPrompt(
 						session.knowledgeBundleId,
 						doc.file,
+						url.searchParams.get('problem'),
 					);
 			} catch {
 				error(404, 'This document is not available in the selected bundle.');

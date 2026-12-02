@@ -26,7 +26,8 @@
 	import { renderMathMarkdown } from '$lib/math-markdown';
 	import { classroomDocumentUrl } from '$lib/knowledge';
 	import type { MathSession, MathSummary } from '$lib/math';
-	import { readStudyStream, type StudyProgress } from '$lib/study-stream';
+	import { sendMathTurn } from '$lib/client/math';
+	import type { StudyProgress } from '$lib/study-stream';
 	import 'katex/dist/katex.min.css';
 	import type { StudyPageData } from '$lib/server/math/page';
 	let {
@@ -81,6 +82,15 @@
 	const selectedBundle = $derived(
 		data.bundles.find((b) => b.id === session?.knowledgeBundleId),
 	);
+	function renderMessage(content: string) {
+		const bundleId = classroom ? session?.knowledgeBundleId : undefined;
+		return renderMathMarkdown(
+			content,
+			bundleId && session
+				? { classroomSession: { bundleId, sessionId: session.id } }
+				: undefined,
+		);
+	}
 
 	let showProfile = $state(false);
 	let showNavigation = $state(false);
@@ -331,23 +341,16 @@
 		activeReply = new AbortController();
 		void scroll();
 		try {
-			const response = await fetch(`/api/math/chat/${id}`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Accept: 'application/x-ndjson',
+			session = await sendMathTurn(
+				id,
+				pending,
+				(event) => {
+					const changed = event.reply !== progress?.reply;
+					progress = event;
+					if (changed) void scroll(false);
 				},
-				body: JSON.stringify({
-					requestId: pending.id,
-					message: pending.message,
-				}),
-				signal: activeReply.signal,
-			});
-			session = await readStudyStream<MathSession>(response, (event) => {
-				const changed = event.reply !== progress?.reply;
-				progress = event;
-				if (changed) void scroll(false);
-			});
+				activeReply.signal,
+			);
 			sessions = [
 				{
 					id: session!.id,
@@ -646,7 +649,7 @@
 										>{message.role === 'assistant' ? 'Mr. Kane' : 'You'}</span
 									>
 									<div class="math-prose">
-										{@html renderMathMarkdown(message.content)}
+										{@html renderMessage(message.content)}
 									</div>
 								</div>
 							</article>{/each}
@@ -662,7 +665,7 @@
 								<div>
 									<span class="message-author">Mr. Kane</span>
 									<div class="math-prose">
-										{@html renderMathMarkdown(progress.reply)}
+										{@html renderMessage(progress.reply)}
 									</div>
 								</div>
 							</article>{/if}

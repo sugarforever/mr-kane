@@ -1,4 +1,3 @@
-import { loadStudyPage } from '../src/lib/server/math/page';
 import { listMathSessions } from '../src/lib/server/math/study';
 import { expect, it, afterEach, vi } from 'vitest';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
@@ -18,7 +17,10 @@ import {
 import { GET } from '../src/routes/api/math/knowledge/[id]/[...path]/+server';
 import { render } from 'svelte/server';
 import Reader from '../src/routes/classroom/[bundle]/[...path]/+page.svelte';
-import { load, actions } from '../src/routes/classroom/[bundle]/[...path]/+page.server';
+import {
+	load,
+	actions,
+} from '../src/routes/classroom/[bundle]/[...path]/+page.server';
 import {
 	createMathSession,
 	getMathSession,
@@ -134,7 +136,12 @@ it('allows reading without a provider and binds optional chat sessions to the se
 	const resumed = await load(chapter);
 	expect(resumed.sessionId).toBe(session.id);
 	expect(resumed.document.title).toBe('Chapter 2 · Articles');
-	for (const path of ['../../.env', 'pen-volume-1/missing', 'package', 'index.md'])
+	for (const path of [
+		'../../.env',
+		'pen-volume-1/missing',
+		'package',
+		'index.md',
+	])
 		await expect(load(at('irmo-number-theory', path))).rejects.toMatchObject({
 			status: 404,
 		});
@@ -150,38 +157,20 @@ it('allows reading without a provider and binds optional chat sessions to the se
 			body: new FormData(),
 		}),
 	});
-	let destination = '';
-	try {
-		await response;
-	} catch (e: any) {
-		expect(e.status).toBe(303);
-		destination = e.location;
-	}
-	const id = new URL(destination, 'http://localhost').searchParams.get(
-		'session',
-	)!;
-	expect((await getMathSession(id)).knowledgeBundleId).toBe(
-		'irmo-number-theory',
-	);
-	expect(
-		new URL(destination, 'http://localhost').searchParams.get('reading'),
-	).toBe('pen-volume-1/chapter-2-articles/index.md');
-	const chat = await loadStudyPage(
-		new URL(destination, 'http://localhost'),
-		true,
-	);
-	expect(chat.readingDocument?.file).toBe(
-		'pen-volume-1/chapter-2-articles/index.md',
-	);
+	const coach = await response;
+	expect(coach.session.knowledgeBundleId).toBe('irmo-number-theory');
+	expect(coach.prompt).toContain('Chapter 2 · Articles');
+	expect(coach.prompt).toContain('pen-volume-1/chapter-2-articles/index.md');
+	expect((await getMathSession(coach.session.id)).id).toBe(coach.session.id);
 });
 
-it('renders original reading and conversational learning as separate study modes', async () => {
+it('renders the source document and the coach entry point', async () => {
 	dir = await mkdtemp(join(tmpdir(), 'kane-reader-ui-'));
 	vi.stubEnv('MR_KANE_DATA_DIR', dir);
 	const data = await load(
 		at('irmo-number-theory', 'pen-volume-1/chapter-2-articles'),
 	);
-	const { body } = render(Reader, { props: { data } });
+	const { body } = render(Reader, { props: { data, form: null } });
 	expect(body).toContain('aria-label="Bundle contents"');
 	expect(body).toContain('Read original');
 	expect(body).toContain('Chat with coach');
@@ -198,7 +187,7 @@ it('renders original reading and conversational learning as separate study modes
 it('shows a linked IrMO 2009 guide on the bundle home and an extraction button on both source pages', async () => {
 	const read = async (path = '') => {
 		const data = await load(at('irmo-past-papers', path));
-		return render(Reader, { props: { data } }).body;
+		return render(Reader, { props: { data, form: null } }).body;
 	};
 	const home = await read();
 	expect(home).toContain('IrMO 2009 study guide');
@@ -213,7 +202,15 @@ it('shows a linked IrMO 2009 guide on the bundle home and an extraction button o
 		const body = await read(`2000-2009/${page}`);
 		expect(body).toContain('Extract concepts and methods');
 		expect(body).toContain('action="?/extract"');
-		expect(body).toContain('id="problem-3"');
+		expect(body).toContain('formaction="?/extract#problem-3"');
+		const controls = [
+			...body.matchAll(
+				/id="problem-(\d+)">Problem \1<\/h3>\s*<button[^>]*name="problem" value="\1"/g,
+			),
+		];
+		expect(controls.map((match) => Number(match[1]))).toEqual([
+			1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+		]);
 	}
 	expect(await read('2000-2009/2008')).not.toContain(
 		'Extract concepts and methods',
@@ -225,38 +222,38 @@ it('prefills a source-grounded extraction request in the existing bundle chat', 
 	vi.stubEnv('MR_KANE_DATA_DIR', dir);
 	const bundle = 'irmo-past-papers';
 	const session = await createMathSession({ knowledgeBundleId: bundle });
-	const post = (page: string, search: string) => {
+	const post = (page: string, search: string, problem?: string) => {
 		const event = at(bundle, page, search);
 		return {
 			...event,
 			request: new Request(event.url, {
 				method: 'POST',
 				headers: { origin: event.url.origin },
+				body: new URLSearchParams(problem === undefined ? {} : { problem }),
 			}),
 		};
 	};
-	const file = '2000-2009/2009.md';
-	const destination = `/classroom?${new URLSearchParams({
-		session: session.id,
-		reading: file,
-		intent: 'extract',
-	})}`;
+	const page = '2000-2009/2009';
+	const action = `?/extract&session=${session.id}`;
+	const whole = await actions.extract(post(page, action));
+	expect(whole.prompt).toContain('#problem-<number>');
+	const scoped = await actions.extract(post(page, action, '3'));
+	expect(scoped.session.id).toBe(session.id);
+	expect(scoped.prompt).toContain('Problem 3 only');
+	expect(scoped.prompt).toContain('Official solution methods');
+	expect(scoped.prompt).toContain('Coach-derived methods');
+	expect(scoped.prompt).toContain('/2009-solutions#problem-3');
+	expect(scoped.prompt).toContain('/2009#problem-3');
+	expect(scoped.prompt).not.toContain('representative problems');
+	const data = await load(at(bundle, page, `?session=${session.id}`));
+	const { body } = render(Reader, { props: { data, form: scoped } });
+	expect(body).toContain('aria-label="Classroom coach"');
+	expect(body).toContain('id="problem-3"');
+	expect(body).toContain('Problem 3 only');
+	expect(data.coachSession?.id).toBe(session.id);
 	await expect(
-		actions.extract(post('2000-2009/2009', `?/extract&session=${session.id}`)),
-	).rejects.toMatchObject({ status: 303, location: destination });
-	const chat = await loadStudyPage(
-		new URL(destination, 'http://localhost'),
-		true,
-	);
-	expect(chat.session?.id).toBe(session.id);
-	expect(chat.readingDocument?.file).toBe(file);
-	expect(chat.readingPrompt).toContain('2000-2009/2009-solutions.md');
-	expect(chat.readingPrompt).toContain('Official solution methods');
-	expect(chat.readingPrompt).toContain('Coach-derived methods');
-	expect(chat.readingPrompt).toContain('#problem-<number>');
-	const normalChat = new URL(destination, 'http://localhost');
-	normalChat.searchParams.delete('intent');
-	expect((await loadStudyPage(normalChat, true)).readingPrompt).toBeNull();
+		actions.extract(post(page, '?/extract', '11')),
+	).rejects.toMatchObject({ status: 400 });
 	await expect(
 		actions.extract(post('2000-2009/2008', '?/extract')),
 	).rejects.toMatchObject({
@@ -305,7 +302,7 @@ it('opens a nested IrMO module in the reader with its ancestor folders expanded'
 	const file =
 		'pen-volume-1/chapter-2-articles/2-01-increasing-multiplicative-functions.md';
 	const data = await load(at('irmo-number-theory', file.replace(/\.md$/, '')));
-	const { body } = render(Reader, { props: { data } });
+	const { body } = render(Reader, { props: { data, form: null } });
 	expect(body).toMatch(/<details[^>]*open[^>]*><summary[^>]*>PEN Volume 1/);
 	expect(body).toMatch(
 		/<details[^>]*open[^>]*><summary[^>]*>Chapter 2 · Articles/,
@@ -331,7 +328,7 @@ it('renders PEN articles as Markdown with typeset formulas for readers and the c
 		const data = await load(
 			at('irmo-number-theory', file.replace(/\.md$/, '')),
 		);
-		const { body } = render(Reader, { props: { data } });
+		const { body } = render(Reader, { props: { data, form: null } });
 		expect(body).not.toMatch(/<iframe\b|<pre\b/);
 		expect(body).toContain(text);
 		expect(body).toContain('class="katex-display"');
@@ -354,7 +351,7 @@ it('serves every IrMO past paper by decade with typeset problems, diagrams and c
 	);
 	const data = await load(at('irmo-past-papers', '2010-2019/2012'));
 	expect(data.document.file).toBe('2010-2019/2012.md');
-	const { body } = render(Reader, { props: { data } });
+	const { body } = render(Reader, { props: { data, form: null } });
 	expect(body).toContain('Papers 2010–2019');
 	expect(body).toContain('Paper 2');
 	expect(body).toContain('class="katex-display"');

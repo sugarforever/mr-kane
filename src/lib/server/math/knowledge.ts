@@ -2,28 +2,44 @@ import { readFile, readdir, realpath } from 'node:fs/promises';
 import { resolve, join, sep } from 'node:path';
 import { z } from 'zod';
 import { knowledgeHeadings } from '$lib/knowledge-markdown';
-import { classroomDocumentUrl, type KnowledgeBundle } from '$lib/knowledge';
+import {
+	classroomDocumentUrl,
+	isIrmo2009Problem,
+	type KnowledgeBundle,
+} from '$lib/knowledge';
 
 const irmoPastPapers = 'irmo-past-papers';
 const irmo2009Paper = '2000-2009/2009.md';
 const irmo2009Solutions = '2000-2009/2009-solutions.md';
 
-export function irmo2009ExtractionPrompt(bundle: string, file: string) {
+export function irmo2009ExtractionPrompt(
+	bundle: string,
+	file: string,
+	problem?: string | null,
+) {
 	if (
 		bundle !== irmoPastPapers ||
-		(file !== irmo2009Paper && file !== irmo2009Solutions)
+		(file !== irmo2009Paper && file !== irmo2009Solutions) ||
+		(problem != null && !isIrmo2009Problem(problem))
 	)
 		return null;
 
-	const paperUrl = classroomDocumentUrl(bundle, irmo2009Paper);
-	const solutionsUrl = classroomDocumentUrl(bundle, irmo2009Solutions);
-	return `Extract the key concepts and methods from IrMO 2009. My current document is ${file}. Start with a few representative problems unless I specify problem numbers below.
+	const anchor = `#problem-${problem ?? '<number>'}`;
+	const paperUrl = classroomDocumentUrl(bundle, irmo2009Paper) + anchor;
+	const solutionsUrl = classroomDocumentUrl(bundle, irmo2009Solutions) + anchor;
+	const scope = problem
+		? `Extract the key concepts and methods from IrMO 2009 Problem ${problem} only.`
+		: 'Extract the key concepts and methods from IrMO 2009. Start with a few representative problems unless I specify problem numbers below.';
+	const citation = problem
+		? ''
+		: ', replacing <number> with the problem number in the bundle (1–10)';
+	return `${scope} My current document is ${file}.
 
 Use knowledge_read to inspect the relevant problems in ${irmo2009Paper} and their matching official solutions in ${irmo2009Solutions}. Continue with nextLine as needed. For each method, explain when to use it and give only the definitions, theorems or formulas needed to understand it. Keep the notes concise and skip final answers and full proofs unless I ask for them.
 
-Under "Official solution methods", include only methods supported by the official solution text you actually read. Link each item to ${solutionsUrl}#problem-<number>, replacing <number> with the problem number in the bundle (1–10). Say which official methods you could not verify if the source is missing or incomplete.
+Under "Official solution methods", include only methods supported by the official solution text you actually read. Link each item to ${solutionsUrl}${citation}. Say which official methods you could not verify if the source is missing or incomplete.
 
-Under "Coach-derived methods", label any useful alternative you derive yourself and link to ${paperUrl}#problem-<number>. Keep these separate from the official methods. Omit this heading if you have no alternative to add.`;
+Under "Coach-derived methods", label any useful alternative you derive yourself and link to ${paperUrl}. Keep these separate from the official methods. Omit this heading if you have no alternative to add.`;
 }
 
 const root = resolve('knowledge');
