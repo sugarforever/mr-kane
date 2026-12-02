@@ -87,9 +87,12 @@ async function openCoach(
 	const session = existing
 		? await bundleSession(existing, params.bundle)
 		: await createMathSession({ knowledgeBundleId: params.bundle });
-	const prompt = extract
-		? irmo2009ExtractionPrompt(params.bundle, file, problem)
-		: `Help me understand ${file} from this bundle.`;
+	const document = extract
+		? null
+		: await readKnowledgeDocument(params.bundle, file);
+	const prompt = document
+		? `Help me understand ${document.title} (${file}) from this bundle.${session.learner.goal ? ` My goal: ${session.learner.goal}` : ''}`
+		: irmo2009ExtractionPrompt(params.bundle, file, problem);
 	return { session, prompt };
 }
 

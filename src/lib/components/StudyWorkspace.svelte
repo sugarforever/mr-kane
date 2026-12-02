@@ -82,6 +82,15 @@
 	const selectedBundle = $derived(
 		data.bundles.find((b) => b.id === session?.knowledgeBundleId),
 	);
+	function renderMessage(content: string) {
+		const bundleId = classroom ? session?.knowledgeBundleId : undefined;
+		return renderMathMarkdown(
+			content,
+			bundleId && session
+				? { classroomSession: { bundleId, sessionId: session.id } }
+				: undefined,
+		);
+	}
 
 	let showProfile = $state(false);
 	let showNavigation = $state(false);
@@ -640,7 +649,7 @@
 										>{message.role === 'assistant' ? 'Mr. Kane' : 'You'}</span
 									>
 									<div class="math-prose">
-										{@html renderMathMarkdown(message.content)}
+										{@html renderMessage(message.content)}
 									</div>
 								</div>
 							</article>{/each}
@@ -656,7 +665,7 @@
 								<div>
 									<span class="message-author">Mr. Kane</span>
 									<div class="math-prose">
-										{@html renderMathMarkdown(progress.reply)}
+										{@html renderMessage(progress.reply)}
 									</div>
 								</div>
 							</article>{/if}

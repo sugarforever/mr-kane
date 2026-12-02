@@ -159,6 +159,7 @@ it('allows reading without a provider and binds optional chat sessions to the se
 	});
 	const coach = await response;
 	expect(coach.session.knowledgeBundleId).toBe('irmo-number-theory');
+	expect(coach.prompt).toContain('Chapter 2 · Articles');
 	expect(coach.prompt).toContain('pen-volume-1/chapter-2-articles/index.md');
 	expect((await getMathSession(coach.session.id)).id).toBe(coach.session.id);
 });

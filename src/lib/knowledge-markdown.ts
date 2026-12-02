@@ -7,6 +7,7 @@ export const knowledgeExtractionFormId = 'knowledge-extraction';
 function problemExtractionButton(
 	id: string,
 	depth: number,
+	buttonClass: string,
 	sessionId?: string | null,
 ) {
 	if (depth !== 3 || !id.startsWith('problem-')) return;
@@ -15,7 +16,7 @@ function problemExtractionButton(
 	const session = sessionId
 		? `&amp;${new URLSearchParams({ session: sessionId })}`
 		: '';
-	return `<button type="submit" form="${knowledgeExtractionFormId}" name="problem" value="${problem}" formaction="?/extract${session}#${id}" aria-label="Extract concepts and methods for Problem ${problem}">Extract concepts and methods</button>`;
+	return `<button type="submit" class="${buttonClass}" data-slot="button" form="${knowledgeExtractionFormId}" name="problem" value="${problem}" formaction="?/extract${session}#${id}" aria-label="Extract concepts and methods for Problem ${problem}">Extract concepts and methods</button>`;
 }
 
 export function knowledgeHeadings(content: string) {
@@ -43,7 +44,7 @@ export function renderKnowledgeMarkdown(
 	file: string,
 	files: string[],
 	sessionId?: string | null,
-	problemExtraction = false,
+	problemButtonClass?: string,
 ) {
 	const linked = content.replace(/\]\(([^)]+)\)/g, (match, href: string) => {
 		if (/^(?:https?:|#)/i.test(href)) return match;
@@ -64,8 +65,16 @@ export function renderKnowledgeMarkdown(
 	return renderMathMarkdown(linked, {
 		headingIds: knowledgeHeadings(content).map((h) => h.id),
 		sourceDetails: true,
-		trustedHeadingAction: problemExtraction
-			? (id, depth) => problemExtractionButton(id, depth, sessionId)
+		trustedHeadingAction: problemButtonClass
+			? (id, depth) =>
+					problemExtractionButton(
+						id,
+						depth,
+						problemButtonClass
+							.replaceAll('&', '&amp;')
+							.replaceAll('"', '&quot;'),
+						sessionId,
+					)
 			: undefined,
 	});
 }

@@ -11,20 +11,19 @@
 	let {
 		session = $bindable(),
 		draft = $bindable(),
-		busy = $bindable(),
 		configured,
 		title,
 		close,
 	}: {
 		session: MathSession;
 		draft: string;
-		busy: boolean;
 		configured: boolean;
 		title: string;
 		close: () => void;
 	} = $props();
 
 	let notice = $state('');
+	let busy = $state(false);
 	let progress = $state<StudyProgress | null>(null);
 	let transcript: HTMLDivElement;
 	let controller: AbortController | undefined;
@@ -60,6 +59,7 @@
 		notice = '';
 		busy = true;
 		controller = new AbortController();
+		const { signal } = controller;
 		void scroll(true);
 		try {
 			const updated = await sendMathTurn(
@@ -69,12 +69,13 @@
 					void scroll();
 					progress = event;
 				},
-				controller.signal,
+				signal,
 			);
+			if (signal.aborted) return;
 			void scroll();
 			session = updated;
 		} catch (error) {
-			notice = (error as Error).message;
+			if (!signal.aborted) notice = (error as Error).message;
 		} finally {
 			progress = null;
 			busy = false;
@@ -86,21 +87,26 @@
 		const pending = session.pending;
 		if (!pending || busy) return;
 		busy = true;
+		controller = new AbortController();
+		const { signal } = controller;
 		try {
 			const response = await fetch(`/api/math/sessions/${session.id}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ action: 'discard', requestId: pending.id }),
+				signal,
 			});
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.message ?? 'Please try again.');
+			if (signal.aborted) return;
 			session = result;
 			draft = pending.message;
 			notice = '';
 		} catch (error) {
-			notice = (error as Error).message;
+			if (!signal.aborted) notice = (error as Error).message;
 		} finally {
 			busy = false;
+			controller = undefined;
 		}
 	}
 </script>

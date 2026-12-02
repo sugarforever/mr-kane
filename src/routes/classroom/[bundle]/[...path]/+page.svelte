@@ -6,7 +6,7 @@
 	import type { MathSession } from '$lib/math';
 	import Brand from '$lib/Brand.svelte';
 	import ReaderCoach from '$lib/components/ReaderCoach.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
+	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
 	import {
 		BookOpen,
 		MessageCircle,
@@ -26,12 +26,15 @@
 	let coachSession = $state(untrack(() => form?.session ?? data.coachSession));
 	let coachDraft = $state(untrack(() => form?.prompt ?? ''));
 	let coachOpen = $state(untrack(() => !!coachSession));
-	let coachBusy = $state(false);
+	let coachDraftFile = untrack(() =>
+		form?.prompt ? data.document.file : null,
+	);
 	let openingCoach = $state(false);
 	let coachNotice = $state('');
 	let currentBundle = untrack(() => data.contents.id);
 	let opener: HTMLElement | null = null;
 	let openedProblem: FormDataEntryValue | null = null;
+	const problemButtonClass = buttonVariants({ variant: 'outline', size: 'sm' });
 	const sessionId = $derived(
 		coachSession?.knowledgeBundleId === data.contents.id
 			? coachSession.id
@@ -50,8 +53,8 @@
 				coachSession = incoming;
 				coachOpen = !!incoming;
 				coachDraft = '';
+				coachDraftFile = null;
 				coachNotice = '';
-				coachBusy = false;
 				opener = null;
 				openedProblem = null;
 			}
@@ -62,15 +65,16 @@
 		session: MathSession;
 		prompt: string | null;
 	}> = ({ action, cancel, submitter, formData }) => {
-		if (openingCoach || coachBusy) {
+		if (openingCoach) {
 			cancel();
-			if (coachBusy && !coachOpen) {
-				coachOpen = true;
-				void tick().then(focusCoach);
-			}
 			return;
 		}
-		if (action.searchParams.has('/chat') && coachSession) {
+		const file = data.document.file;
+		if (
+			action.searchParams.has('/chat') &&
+			coachSession &&
+			coachDraftFile === file
+		) {
 			cancel();
 			opener = submitter;
 			openedProblem = null;
@@ -79,11 +83,12 @@
 			return;
 		}
 		const path = location.pathname;
+		const previousSessionId = sessionId;
 		openingCoach = true;
 		coachNotice = '';
 		return async ({ result }) => {
 			openingCoach = false;
-			if (location.pathname !== path) return;
+			if (location.pathname !== path || sessionId !== previousSessionId) return;
 			if (result.type !== 'success' || !result.data) {
 				coachNotice =
 					result.type === 'error'
@@ -98,8 +103,10 @@
 					? document.getElementById(`problem-${openedProblem}`)
 					: null;
 			const previousTop = anchor?.getBoundingClientRect().top;
-			coachSession = result.data.session;
+			if (coachSession?.id !== result.data.session.id)
+				coachSession = result.data.session;
 			coachDraft = result.data.prompt ?? '';
+			coachDraftFile = file;
 			coachOpen = true;
 			const url = new URL(location.href);
 			url.searchParams.set('session', result.data.session.id);
@@ -158,7 +165,7 @@
 			data.document.file,
 			entries.map((e) => e.file),
 			sessionId,
-			data.canExtract,
+			data.canExtract ? problemButtonClass : undefined,
 		),
 	);
 	function documentUrl(file: string) {
@@ -292,7 +299,6 @@
 							() => coachSession!, (value) => (coachSession = value)
 						}
 						bind:draft={coachDraft}
-						bind:busy={coachBusy}
 						configured={data.aiConfigured}
 						title={data.document.title}
 						close={closeCoach}
@@ -384,7 +390,7 @@
 		border-radius: 0.8rem;
 		overflow: hidden;
 	}
-	@media (min-width: 1050px) {
+	@media (min-width: 960px) {
 		.reading-layout.with-coach {
 			grid-template-columns: minmax(13rem, 19rem) minmax(0, 1fr) clamp(
 					20rem,
@@ -514,18 +520,6 @@
 	}
 	.source-prose :global(.knowledge-heading-row h3) {
 		margin: 0;
-	}
-	.source-prose :global(.knowledge-heading-row button) {
-		padding: 0.25rem 0.65rem;
-		border: 1px solid var(--border);
-		border-radius: 0.5rem;
-		font-size: 0.8125rem;
-		font-weight: 500;
-		line-height: 1.5;
-		cursor: pointer;
-	}
-	.source-prose :global(.knowledge-heading-row button:hover) {
-		background: var(--muted);
 	}
 	.source-prose :global(p) {
 		margin: 1rem 0;
