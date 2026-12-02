@@ -6,20 +6,16 @@
 	import type { MathSession } from '$lib/math';
 	import Brand from '$lib/Brand.svelte';
 	import ReaderCoach from '$lib/components/ReaderCoach.svelte';
-	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		BookOpen,
 		MessageCircle,
 		ArrowLeft,
 		ChevronLeft,
 		ChevronRight,
-		Sparkles,
 	} from '@lucide/svelte';
 	import { knowledgeTree, type KnowledgeNode } from '$lib/knowledge-tree';
-	import {
-		knowledgeExtractionFormId,
-		renderKnowledgeMarkdown,
-	} from '$lib/knowledge-markdown';
+	import { renderKnowledgeMarkdown } from '$lib/knowledge-markdown';
 	import { classroomDocumentUrl } from '$lib/knowledge';
 	import 'katex/dist/katex.min.css';
 	let { data, form = null } = $props();
@@ -33,8 +29,6 @@
 	let coachNotice = $state('');
 	let currentBundle = untrack(() => data.contents.id);
 	let opener: HTMLElement | null = null;
-	let openedProblem: FormDataEntryValue | null = null;
-	const problemButtonClass = buttonVariants({ variant: 'outline', size: 'sm' });
 	const sessionId = $derived(
 		coachSession?.knowledgeBundleId === data.contents.id
 			? coachSession.id
@@ -56,7 +50,6 @@
 				coachDraftFile = null;
 				coachNotice = '';
 				opener = null;
-				openedProblem = null;
 			}
 		});
 	});
@@ -64,20 +57,15 @@
 	const openCoach: SubmitFunction<{
 		session: MathSession;
 		prompt: string | null;
-	}> = ({ action, cancel, submitter, formData }) => {
+	}> = ({ cancel, submitter }) => {
 		if (openingCoach) {
 			cancel();
 			return;
 		}
 		const file = data.document.file;
-		if (
-			action.searchParams.has('/chat') &&
-			coachSession &&
-			coachDraftFile === file
-		) {
+		if (coachSession && coachDraftFile === file) {
 			cancel();
 			opener = submitter;
-			openedProblem = null;
 			coachOpen = true;
 			void tick().then(focusCoach);
 			return;
@@ -97,12 +85,6 @@
 				return;
 			}
 			opener = submitter;
-			openedProblem = formData.get('problem');
-			const anchor =
-				typeof openedProblem === 'string'
-					? document.getElementById(`problem-${openedProblem}`)
-					: null;
-			const previousTop = anchor?.getBoundingClientRect().top;
 			if (coachSession?.id !== result.data.session.id)
 				coachSession = result.data.session;
 			coachDraft = result.data.prompt ?? '';
@@ -112,16 +94,6 @@
 			url.searchParams.set('session', result.data.session.id);
 			await replaceState(url, page.state);
 			await tick();
-			if (previousTop !== undefined) {
-				const currentAnchor = document.getElementById(
-					`problem-${openedProblem}`,
-				);
-				if (currentAnchor)
-					window.scrollBy(
-						0,
-						currentAnchor.getBoundingClientRect().top - previousTop,
-					);
-			}
 			focusCoach();
 		};
 	};
@@ -140,13 +112,7 @@
 	async function closeCoach() {
 		coachOpen = false;
 		await tick();
-		const problemButton =
-			typeof openedProblem === 'string'
-				? document.getElementById(`problem-${openedProblem}`)
-						?.nextElementSibling
-				: null;
-		const target = opener?.isConnected ? opener : problemButton;
-		if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+		if (opener?.isConnected) opener.focus({ preventScroll: true });
 	}
 	const entries = $derived(data.contents.entries);
 	const tree = $derived(knowledgeTree(entries));
@@ -165,17 +131,16 @@
 			data.document.file,
 			entries.map((e) => e.file),
 			sessionId,
-			data.canExtract ? problemButtonClass : undefined,
 		),
 	);
 	function documentUrl(file: string) {
 		return classroomDocumentUrl(data.contents.id, file, sessionId);
 	}
-	function coachAction(action: 'chat' | 'extract') {
+	function coachAction() {
 		const session = sessionId
 			? `&${new URLSearchParams({ session: sessionId })}`
 			: '';
-		return `?/${action}${session}`;
+		return `?/chat${session}`;
 	}
 </script>
 
@@ -235,23 +200,11 @@
 				href={documentUrl(data.document.file)}
 				aria-current="page"><BookOpen class="size-4" />Read original</a
 			>
-			<form method="POST" action={coachAction('chat')} use:enhance={openCoach}>
+			<form method="POST" action={coachAction()} use:enhance={openCoach}>
 				<Button variant="ghost" type="submit"
 					><MessageCircle class="size-4" />Chat with coach</Button
 				>
 			</form>
-			{#if data.canExtract}
-				<form
-					id={knowledgeExtractionFormId}
-					method="POST"
-					action={coachAction('extract')}
-					use:enhance={openCoach}
-				>
-					<Button variant="ghost" type="submit"
-						><Sparkles class="size-4" />Extract concepts and methods</Button
-					>
-				</form>
-			{/if}
 		</nav>
 		{#if coachNotice}<p role="alert">{coachNotice}</p>{/if}
 	</div>
@@ -509,17 +462,6 @@
 		font-weight: 650;
 		margin: 2rem 0 1rem;
 		scroll-margin-top: 1rem;
-	}
-	.source-prose :global(.knowledge-heading-row) {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		column-gap: 1rem;
-		row-gap: 0.35rem;
-		margin: 2rem 0 1rem;
-	}
-	.source-prose :global(.knowledge-heading-row h3) {
-		margin: 0;
 	}
 	.source-prose :global(p) {
 		margin: 1rem 0;

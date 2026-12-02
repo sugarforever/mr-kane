@@ -3,14 +3,12 @@ import { error, redirect } from '@sveltejs/kit';
 import { configured } from '$lib/server/agent';
 import {
 	classroomDocumentUrl,
-	isIrmo2009Problem,
 	knowledgeFileForPath,
 } from '$lib/knowledge';
 import type { RequestEvent } from './$types';
 import {
 	knowledgeContents,
 	getKnowledgeBundle,
-	irmo2009ExtractionPrompt,
 	readKnowledgeDocument,
 } from '$lib/server/math/knowledge';
 import {
@@ -54,14 +52,10 @@ export async function load({ params, url }) {
 		sessionId: coachSession?.id ?? null,
 		coachSession,
 		aiConfigured: configured(),
-		canExtract: irmo2009ExtractionPrompt(params.bundle, file) !== null,
 	};
 }
 
-async function openCoach(
-	{ params, url, request }: RequestEvent,
-	extract = false,
-) {
+async function openCoach({ params, url, request }: RequestEvent) {
 	recordingAccess(request, url);
 	let file: string | null;
 	try {
@@ -71,32 +65,15 @@ async function openCoach(
 		error(404, 'Knowledge bundle not found.');
 	}
 	if (!file) error(404, 'Document not found.');
-	let problem: string | null = null;
-	if (extract) {
-		if (!irmo2009ExtractionPrompt(params.bundle, file))
-			error(404, 'Extraction is unavailable for this document.');
-		const form = await request
-			.formData()
-			.catch(() => error(400, 'Invalid extraction request.'));
-		const selected = form.get('problem');
-		if (selected !== null && !isIrmo2009Problem(selected))
-			error(400, 'Choose a problem from 1 to 10.');
-		problem = selected;
-	}
 	const existing = url.searchParams.get('session');
 	const session = existing
 		? await bundleSession(existing, params.bundle)
 		: await createMathSession({ knowledgeBundleId: params.bundle });
-	const document = extract
-		? null
-		: await readKnowledgeDocument(params.bundle, file);
-	const prompt = document
-		? `Help me understand ${document.title} (${file}) from this bundle.${session.learner.goal ? ` My goal: ${session.learner.goal}` : ''}`
-		: irmo2009ExtractionPrompt(params.bundle, file, problem);
+	const document = await readKnowledgeDocument(params.bundle, file);
+	const prompt = `Help me understand ${document.title} (${file}) from this bundle.${session.learner.goal ? ` My goal: ${session.learner.goal}` : ''}`;
 	return { session, prompt };
 }
 
 export const actions = {
-	chat: (event: RequestEvent) => openCoach(event),
-	extract: (event: RequestEvent) => openCoach(event, true),
+	chat: openCoach,
 };

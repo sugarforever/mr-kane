@@ -184,82 +184,37 @@ it('renders the source document and the coach entry point', async () => {
 	expect(body).toContain('method="POST"');
 });
 
-it('shows a linked IrMO 2009 guide on the bundle home and an extraction button on both source pages', async () => {
+it('reads saved IrMO 2009 methods without opening a coach and links all ten problems', async () => {
+	dir = await mkdtemp(join(tmpdir(), 'kane-reader-methods-'));
+	vi.stubEnv('MR_KANE_DATA_DIR', dir);
+	vi.stubEnv('PI_PROVIDER', '');
+	const root = '/classroom/irmo-past-papers/2000-2009';
 	const read = async (path = '') => {
 		const data = await load(at('irmo-past-papers', path));
-		return render(Reader, { props: { data, form: null } }).body;
+		return { data, body: render(Reader, { props: { data, form: null } }).body };
 	};
 	const home = await read();
-	expect(home).toContain('IrMO 2009 study guide');
-	expect(home).toContain(
-		'/classroom/irmo-past-papers/2000-2009/2009#problem-3',
-	);
-	expect(home).toContain(
-		'/classroom/irmo-past-papers/2000-2009/2009-solutions',
-	);
-	expect(home).not.toContain('action="?/extract"');
-	for (const page of ['2009', '2009-solutions']) {
-		const body = await read(`2000-2009/${page}`);
-		expect(body).toContain('Extract concepts and methods');
-		expect(body).toContain('action="?/extract"');
-		expect(body).toContain('formaction="?/extract#problem-3"');
-		const controls = [
-			...body.matchAll(
-				/id="problem-(\d+)">Problem \1<\/h3>\s*<button[^>]*name="problem" value="\1"/g,
-			),
-		];
-		expect(controls.map((match) => Number(match[1]))).toEqual([
-			1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-		]);
+	expect(home.body).toContain('IrMO 2009 study guide');
+	expect(home.body).toContain(`href="${root}/2009-methods"`);
+	expect((await read('2000-2009')).body).toContain(`href="${root}/2009-methods"`);
+	const { data, body } = await read('2000-2009/2009-methods');
+	expect(data.coachSession).toBeNull();
+	expect(data.aiConfigured).toBe(false);
+	expect(data.document.headings.filter((heading) => heading.level === 3)).toHaveLength(10);
+	expect(body).toContain('Official solution methods');
+	expect(body).toContain('Supplementary derivation');
+	const sources = await Promise.all(['2009', '2009-solutions'].map((source) => read(`2000-2009/${source}`)));
+	for (const { body: source } of sources)
+		expect(source).not.toContain('?/extract');
+	for (let problem = 1; problem <= 10; problem++) {
+		const anchor = `#problem-${problem}`;
+		expect(body).toContain(`id="problem-${problem}"`);
+		for (const { body: source } of sources)
+			expect(source).toContain(`href="${root}/2009-methods${anchor}"`);
+		expect(body).toContain(`href="${root}/2009${anchor}"`);
+		expect(body).toContain(`href="${root}/2009-solutions${anchor}"`);
 	}
-	expect(await read('2000-2009/2008')).not.toContain(
-		'Extract concepts and methods',
-	);
-});
-
-it('prefills a source-grounded extraction request in the existing bundle chat', async () => {
-	dir = await mkdtemp(join(tmpdir(), 'kane-reader-extract-'));
-	vi.stubEnv('MR_KANE_DATA_DIR', dir);
-	const bundle = 'irmo-past-papers';
-	const session = await createMathSession({ knowledgeBundleId: bundle });
-	const post = (page: string, search: string, problem?: string) => {
-		const event = at(bundle, page, search);
-		return {
-			...event,
-			request: new Request(event.url, {
-				method: 'POST',
-				headers: { origin: event.url.origin },
-				body: new URLSearchParams(problem === undefined ? {} : { problem }),
-			}),
-		};
-	};
-	const page = '2000-2009/2009';
-	const action = `?/extract&session=${session.id}`;
-	const whole = await actions.extract(post(page, action));
-	expect(whole.prompt).toContain('#problem-<number>');
-	const scoped = await actions.extract(post(page, action, '3'));
-	expect(scoped.session.id).toBe(session.id);
-	expect(scoped.prompt).toContain('Problem 3 only');
-	expect(scoped.prompt).toContain('Official solution methods');
-	expect(scoped.prompt).toContain('Coach-derived methods');
-	expect(scoped.prompt).toContain('/2009-solutions#problem-3');
-	expect(scoped.prompt).toContain('/2009#problem-3');
-	expect(scoped.prompt).not.toContain('representative problems');
-	const data = await load(at(bundle, page, `?session=${session.id}`));
-	const { body } = render(Reader, { props: { data, form: scoped } });
-	expect(body).toContain('aria-label="Classroom coach"');
-	expect(body).toContain('id="problem-3"');
-	expect(body).toContain('Problem 3 only');
-	expect(data.coachSession?.id).toBe(session.id);
-	await expect(
-		actions.extract(post(page, '?/extract', '11')),
-	).rejects.toMatchObject({ status: 400 });
-	await expect(
-		actions.extract(post('2000-2009/2008', '?/extract')),
-	).rejects.toMatchObject({
-		status: 404,
-	});
-	expect(await listMathSessions()).toHaveLength(1);
+	expect(await listMathSessions()).toEqual([]);
 });
 
 it('redirects legacy reader URLs for registered files and preserves the session', async () => {

@@ -1,9 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
-import {
-	irmo2009ExtractionPrompt,
-	listKnowledgeBundles,
-	readKnowledgeDocument,
-} from './knowledge';
+import { listKnowledgeBundles, readKnowledgeDocument } from './knowledge';
 import { irmoBrowse } from './irmo';
 import { configured } from '../agent';
 import { publicSettings } from '../providers-store';
@@ -24,7 +20,6 @@ export async function loadStudyPage(url: URL, classroom: boolean) {
 				`${session.knowledgeBundleId ? '/classroom' : '/math'}?session=${session.id}`,
 			);
 		let readingDocument: { file: string; title: string } | null = null;
-		let readingPrompt: string | null = null;
 		const file = url.searchParams.get('reading');
 		if (classroom && session?.knowledgeBundleId && file) {
 			try {
@@ -33,19 +28,12 @@ export async function loadStudyPage(url: URL, classroom: boolean) {
 					file,
 				);
 				readingDocument = { file: doc.file, title: doc.title };
-				if (url.searchParams.get('intent') === 'extract')
-					readingPrompt = irmo2009ExtractionPrompt(
-						session.knowledgeBundleId,
-						doc.file,
-						url.searchParams.get('problem'),
-					);
 			} catch {
 				error(404, 'This document is not available in the selected bundle.');
 			}
 		}
 		return {
 			readingDocument,
-			readingPrompt,
 			sessions,
 			bundles: classroom ? await listKnowledgeBundles() : [],
 			irmo: classroom ? null : await irmoBrowse(),

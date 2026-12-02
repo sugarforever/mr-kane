@@ -13,7 +13,7 @@ The [2009 papers](2000-2009/2009.md) contain ten problems, with [official soluti
 | Counting | [Problem 1](2000-2009/2009.md#problem-1) on routes with constraints, or [Problem 9](2000-2009/2009.md#problem-9) on common neighbours |
 | Geometry | [Problem 2](2000-2009/2009.md#problem-2) on lengths and perpendiculars, or [Problem 10](2000-2009/2009.md#problem-10) on angle bisectors |
 
-After an attempt, choose **Extract concepts and methods** beside the problem. The coach opens alongside the reading and the request already names that problem.
+After an attempt, open the [IrMO 2009 concepts and methods](2000-2009/2009-methods.md), or jump straight from the problem to its notes.
 
 ## Papers by decade
 
