@@ -5,6 +5,13 @@
   "scope": "Full local Markdown chapters, exercises and source images.",
   "kind": "textbook",
   "index": "index.md",
+  "studyNotes": [
+    {
+      "file": "methods.md",
+      "label": "AoPS Volume 2",
+      "description": "6 techniques · Advanced problem solving"
+    }
+  ],
   "files": [
     "index.md",
     "methods.md",

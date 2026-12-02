@@ -17,6 +17,15 @@ const manifestSchema = z.object({
 	kind: z.enum(['textbook', 'study-guide', 'problem-set']),
 	index: relativeFile,
 	files: z.array(relativeFile),
+	studyNotes: z
+		.array(
+			z.object({
+				file: relativeFile,
+				label: z.string().min(1),
+				description: z.string().min(1),
+			}),
+		)
+		.default([]),
 	attribution: z.string(),
 	source: z.string(),
 });
@@ -28,6 +37,14 @@ export async function getKnowledgeBundle(id: string) {
 	);
 	if (manifest.id !== id || !manifest.files.includes(manifest.index))
 		throw new Error('Invalid knowledge package.');
+	const notes = new Set(manifest.studyNotes.map((note) => note.file));
+	if (
+		notes.size !== manifest.studyNotes.length ||
+		[...notes].some(
+			(file) => file === manifest.index || !manifest.files.includes(file),
+		)
+	)
+		throw new Error('Invalid study notes in knowledge package.');
 	return manifest;
 }
 export async function listKnowledgeBundles(): Promise<KnowledgeBundle[]> {
@@ -131,6 +148,7 @@ export async function knowledgeContents(id: string) {
 		scope: manifest.scope,
 		index: manifest.index,
 		attribution: manifest.attribution,
+		studyNotes: manifest.studyNotes,
 		entries,
 	};
 }

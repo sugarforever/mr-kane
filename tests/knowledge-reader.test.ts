@@ -217,6 +217,25 @@ it('reads saved IrMO 2009 methods without opening a coach and links all ten prob
 	expect(await listMathSessions()).toEqual([]);
 });
 
+it('surfaces study notes above the source directory and preserves the bundle session', async () => {
+	dir = await mkdtemp(join(tmpdir(), 'kane-reader-study-notes-'));
+	vi.stubEnv('MR_KANE_DATA_DIR', dir);
+	const bundle = 'irmo-number-theory';
+	const session = await createMathSession({ knowledgeBundleId: bundle });
+	const file = 'pen-volume-2/chapter-2-articles/methods';
+	const data = await load(at(bundle, file, `?session=${session.id}`));
+	const { body } = render(Reader, { props: { data, form: null } });
+	const notes = body.match(/<nav[^>]*aria-label="Study notes"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+	expect(notes).toContain('Project PEN · Volume 1');
+	expect(notes).toContain('Project PEN · Volume 2');
+	expect(notes).toContain(`href="/classroom/${bundle}/${file}?session=${session.id}#reading-content" aria-current="page"`);
+	expect(notes).toContain('Sections in this document');
+	const sourceDirectory = body.match(/<nav[^>]*aria-label="Bundle contents"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+	expect(sourceDirectory).toContain('Chapter 1 · Problems');
+	expect(sourceDirectory).not.toContain('/chapter-2-articles/methods');
+	expect(body.indexOf('aria-label="Study notes"')).toBeLessThan(body.indexOf('aria-label="Bundle contents"'));
+});
+
 it('redirects legacy reader URLs for registered files and preserves the session', async () => {
 	await expect(
 		load(

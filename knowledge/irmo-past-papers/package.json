@@ -5,6 +5,13 @@
 	"scope": "Full text of both papers for each year 1988–2026 in Markdown, organised by decade and year, with diagrams, the compendium's hints and the official 2009 solutions.",
 	"kind": "problem-set",
 	"index": "index.md",
+	"studyNotes": [
+		{
+			"file": "2000-2009/2009-methods.md",
+			"label": "IrMO 2009",
+			"description": "10 problems · Papers 1 and 2"
+		}
+	],
 	"files": [
 		"index.md",
 		"1988-1999/index.md",

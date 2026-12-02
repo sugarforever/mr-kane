@@ -9,6 +9,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		BookOpen,
+		NotebookText,
 		MessageCircle,
 		ArrowLeft,
 		ChevronLeft,
@@ -115,9 +116,14 @@
 		if (opener?.isConnected) opener.focus({ preventScroll: true });
 	}
 	const entries = $derived(data.contents.entries);
-	const tree = $derived(knowledgeTree(entries));
+	const studyNotes = $derived(data.contents.studyNotes);
+	const noteFiles = $derived(new Set(studyNotes.map((note) => note.file)));
+	const sourceEntries = $derived(
+		entries.filter((entry) => !noteFiles.has(entry.file)),
+	);
+	const tree = $derived(knowledgeTree(sourceEntries));
 	const currentIndex = $derived(
-		entries.findIndex((entry) => entry.file === data.document.file),
+		sourceEntries.findIndex((entry) => entry.file === data.document.file),
 	);
 	const sections = $derived(
 		data.document.headings.filter((h) => h.level === 3).length
@@ -144,6 +150,16 @@
 	}
 </script>
 
+{#snippet sectionLinks(file: string)}
+	{#if file === data.document.file && sections.length}
+		<ul class="section-links" aria-label="Sections in this document">
+			{#each sections as section (section.id)}
+				<li><a href={`#${section.id}`}>{section.title}</a></li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
 {#snippet contents(nodes: KnowledgeNode[])}
 	<ul class="contents-list">
 		{#each nodes as node (node.kind === 'folder' ? node.path : node.file)}
@@ -162,13 +178,7 @@
 						aria-current={node.file === data.document.file ? 'page' : undefined}
 						class:selected={node.file === data.document.file}>{node.title}</a
 					>
-					{#if node.file === data.document.file && sections.length}
-						<ul class="section-links" aria-label="Sections in this document">
-							{#each sections as section (section.id)}
-								<li><a href={`#${section.id}`}>{section.title}</a></li>
-							{/each}
-						</ul>
-					{/if}
+					{@render sectionLinks(node.file)}
 				{/if}
 			</li>
 		{/each}
@@ -198,8 +208,14 @@
 			<a
 				class="active-mode"
 				href={documentUrl(data.document.file)}
-				aria-current="page"><BookOpen class="size-4" />Read original</a
+				aria-current="page"
 			>
+				{#if noteFiles.has(data.document.file)}
+					<NotebookText class="size-4" />Read study notes
+				{:else}
+					<BookOpen class="size-4" />Read original
+				{/if}
+			</a>
 			<form method="POST" action={coachAction()} use:enhance={openCoach}>
 				<Button variant="ghost" type="submit"
 					><MessageCircle class="size-4" />Chat with coach</Button
@@ -210,9 +226,33 @@
 	</div>
 	<div class="reading-layout" class:with-coach={coachOpen}>
 		<aside class="contents-panel">
+			{#if studyNotes.length}
+				<nav class="study-notes" aria-label="Study notes">
+					<h2><NotebookText class="size-4" aria-hidden="true" />Study notes</h2>
+					<ul>
+						{#each studyNotes as note (note.file)}
+							<li>
+								<a
+									class="study-note-link"
+									href={`${documentUrl(note.file)}#reading-content`}
+									aria-current={note.file === data.document.file
+										? 'page'
+										: undefined}
+									class:selected={note.file === data.document.file}
+								>
+									<strong>{note.label}</strong>
+									<small>{note.description}</small>
+								</a>
+								{@render sectionLinks(note.file)}
+							</li>
+						{/each}
+					</ul>
+				</nav>
+			{/if}
 			<details open>
 				<summary
-					>Bundle contents <span>{entries.length} documents</span></summary
+					>Bundle contents <span>{sourceEntries.length} documents</span
+					></summary
 				>
 				<nav aria-label="Bundle contents">
 					{@render contents(tree)}
@@ -224,20 +264,25 @@
 			<article class="source-prose" aria-label={data.document.title}>
 				{@html html}
 			</article>
-			<nav class="document-pagination" aria-label="Document navigation">
-				{#if currentIndex > 0}<a
-						href={documentUrl(entries[currentIndex - 1].file)}
-						><ChevronLeft class="size-4" /><span
-							><small>Previous</small>{entries[currentIndex - 1].title}</span
-						></a
-					>{:else}<span></span>{/if}
-				{#if currentIndex < entries.length - 1}<a
-						class="next"
-						href={documentUrl(entries[currentIndex + 1].file)}
-						><span><small>Next</small>{entries[currentIndex + 1].title}</span
-						><ChevronRight class="size-4" /></a
-					>{/if}
-			</nav>
+			{#if currentIndex >= 0}
+				<nav class="document-pagination" aria-label="Document navigation">
+					{#if currentIndex > 0}<a
+							href={documentUrl(sourceEntries[currentIndex - 1].file)}
+							><ChevronLeft class="size-4" /><span
+								><small>Previous</small>{sourceEntries[currentIndex - 1]
+									.title}</span
+							></a
+						>{:else}<span></span>{/if}
+					{#if currentIndex < sourceEntries.length - 1}<a
+							class="next"
+							href={documentUrl(sourceEntries[currentIndex + 1].file)}
+							><span
+								><small>Next</small>{sourceEntries[currentIndex + 1]
+									.title}</span
+							><ChevronRight class="size-4" /></a
+						>{/if}
+				</nav>
+			{/if}
 			<footer>{data.contents.attribution}</footer>
 		</main>
 		{#if coachSession}
@@ -372,6 +417,37 @@
 		max-height: 100dvh;
 		overflow: auto;
 	}
+	.study-notes {
+		margin: 0 0 1rem;
+		padding: 0 0 1rem;
+		border-bottom: 1px solid var(--separator);
+	}
+	.study-notes h2 {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0 0.6rem 0.65rem;
+		font-size: 0.875rem;
+		font-weight: 650;
+	}
+	.study-notes > ul {
+		display: grid;
+		gap: 0.35rem;
+	}
+	.contents-panel .study-note-link {
+		min-height: 2.75rem;
+		border: 1px solid var(--border);
+		background: var(--background);
+	}
+	.study-note-link strong,
+	.study-note-link small {
+		display: block;
+	}
+	.study-note-link small {
+		color: var(--muted-foreground);
+		font-size: 0.72rem;
+		margin-top: 0.12rem;
+	}
 	summary {
 		font-weight: 650;
 		font-size: 0.85rem;
@@ -428,6 +504,7 @@
 	}
 	main {
 		min-width: 0;
+		scroll-margin-top: 0.75rem;
 		padding: 1.5rem clamp(1.2rem, 4vw, 4rem) 3rem;
 		max-width: 64rem;
 		width: 100%;
