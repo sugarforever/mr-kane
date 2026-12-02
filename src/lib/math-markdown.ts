@@ -22,6 +22,7 @@ function safeLink(href: string) {
 type MarkdownOptions = {
 	headingIds?: string[];
 	sourceDetails?: boolean;
+	classroomSession?: { bundleId: string; sessionId: string };
 	/** App-authored markup to place beside a heading. */
 	trustedHeadingAction?: (id: string, depth: number) => string | undefined;
 };
@@ -53,9 +54,20 @@ function markdown(options: MarkdownOptions = {}) {
 			},
 			link({ href, tokens }) {
 				const label = this.parser.parseInline(tokens);
-				return safeLink(href)
-					? `<a href="${escape(href)}"${/^https?:\/\//i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${label}</a>`
-					: label;
+				if (!safeLink(href)) return label;
+				const session = options.classroomSession;
+				if (session && href.startsWith('/classroom/')) {
+					const url = new URL(href, 'https://reader.local');
+					const bundle = `/classroom/${encodeURIComponent(session.bundleId)}`;
+					if (
+						url.pathname === bundle ||
+						url.pathname.startsWith(bundle + '/')
+					) {
+						url.searchParams.set('session', session.sessionId);
+						href = url.pathname + url.search + url.hash;
+					}
+				}
+				return `<a href="${escape(href)}"${/^https?:\/\//i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${label}</a>`;
 			},
 			image({ href, text }) {
 				return /^\/api\/math\/(?:library|knowledge)\/[\w/-]+\.png$/.test(href)

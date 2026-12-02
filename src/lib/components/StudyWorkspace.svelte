@@ -26,7 +26,8 @@
 	import { renderMathMarkdown } from '$lib/math-markdown';
 	import { classroomDocumentUrl } from '$lib/knowledge';
 	import type { MathSession, MathSummary } from '$lib/math';
-	import { readStudyStream, type StudyProgress } from '$lib/study-stream';
+	import { sendMathTurn } from '$lib/client/math';
+	import type { StudyProgress } from '$lib/study-stream';
 	import 'katex/dist/katex.min.css';
 	import type { StudyPageData } from '$lib/server/math/page';
 	let {
@@ -331,23 +332,16 @@
 		activeReply = new AbortController();
 		void scroll();
 		try {
-			const response = await fetch(`/api/math/chat/${id}`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Accept: 'application/x-ndjson',
+			session = await sendMathTurn(
+				id,
+				pending,
+				(event) => {
+					const changed = event.reply !== progress?.reply;
+					progress = event;
+					if (changed) void scroll(false);
 				},
-				body: JSON.stringify({
-					requestId: pending.id,
-					message: pending.message,
-				}),
-				signal: activeReply.signal,
-			});
-			session = await readStudyStream<MathSession>(response, (event) => {
-				const changed = event.reply !== progress?.reply;
-				progress = event;
-				if (changed) void scroll(false);
-			});
+				activeReply.signal,
+			);
 			sessions = [
 				{
 					id: session!.id,

@@ -1,5 +1,6 @@
 import { recordingAccess } from '$lib/server/recording-http';
 import { error, redirect } from '@sveltejs/kit';
+import { configured } from '$lib/server/agent';
 import {
 	classroomDocumentUrl,
 	isIrmo2009Problem,
@@ -23,7 +24,7 @@ async function bundleSession(id: string, bundle: string) {
 		const session = await getMathSession(id);
 		if (session.knowledgeBundleId !== bundle)
 			error(400, 'This conversation belongs to another bundle.');
-		return session.id;
+		return session;
 	} catch (e) {
 		if (e instanceof MathStudyError) error(e.status, e.message);
 		throw e;
@@ -46,11 +47,13 @@ export async function load({ params, url }) {
 	const document = await readKnowledgeDocument(params.bundle, file).catch(
 		unavailable,
 	);
-	const sessionId = id ? await bundleSession(id, params.bundle) : null;
+	const coachSession = id ? await bundleSession(id, params.bundle) : null;
 	return {
 		contents,
 		document,
-		sessionId,
+		sessionId: coachSession?.id ?? null,
+		coachSession,
+		aiConfigured: configured(),
 		canExtract: irmo2009ExtractionPrompt(params.bundle, file) !== null,
 	};
 }
@@ -81,13 +84,13 @@ async function openCoach(
 		problem = selected;
 	}
 	const existing = url.searchParams.get('session');
-	const id = existing
+	const session = existing
 		? await bundleSession(existing, params.bundle)
-		: (await createMathSession({ knowledgeBundleId: params.bundle })).id;
-	const query = new URLSearchParams({ session: id, reading: file });
-	if (extract) query.set('intent', 'extract');
-	if (problem) query.set('problem', problem);
-	redirect(303, `/classroom?${query}`);
+		: await createMathSession({ knowledgeBundleId: params.bundle });
+	const prompt = extract
+		? irmo2009ExtractionPrompt(params.bundle, file, problem)
+		: `Help me understand ${file} from this bundle.`;
+	return { session, prompt };
 }
 
 export const actions = {
