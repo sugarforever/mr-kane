@@ -169,7 +169,6 @@
 		if (new URL(location.href).searchParams.has('planning'))
 			draft =
 				'Use the course planning skill to create or update and save my learning plan. Preserve my background, goals and original evidence; define lesson sources, scope, prerequisites, objectives, assessment and mastery criteria. Save it with save_learning_checkpoint.';
-		else if (data.readingPrompt) draft = data.readingPrompt;
 		else if (classroom && data.readingDocument && !session?.pending)
 			draft = `Help me understand ${data.readingDocument.title} (${data.readingDocument.file}) from this bundle.${session?.learner.goal ? ` My goal: ${session.learner.goal}` : ''}`;
 		else if (session?.knowledgeBundleId && !session.messages.length)

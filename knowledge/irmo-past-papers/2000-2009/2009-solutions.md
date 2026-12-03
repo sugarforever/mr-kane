@@ -10,6 +10,8 @@ The official papers number each paper's questions from 1. This page uses the com
 
 ### Problem 1
 
+[Concepts and methods](2009-methods.md#problem-1)
+
 *Proposed by Gordon Lessells.*
 
 Hamilton Avenue has eight houses. On one side of the street are the houses numbered 1, 3, 5, 7 and directly opposite are houses 2, 4, 6, 8 respectively. An eccentric postman starts deliveries at house 1 and delivers letters to each of the houses, finally returning to house 1 for a cup of tea. Throughout the entire journey he must observe the following rules. The numbers of the houses delivered to must follow an odd-even-odd-even pattern throughout, each house except house 1 is visited exactly once (house 1 is visited twice) and the postman at no time is allowed to cross the road to the house directly opposite. How many different delivery sequences are possible?
@@ -34,6 +36,8 @@ $$
 Alternatively, there are six choices for the second and eighth houses to be visited. Each of these gives rise to two possibilities.
 
 ### Problem 2
+
+[Concepts and methods](2009-methods.md#problem-2)
 
 *Proposed by Jim Leahy.*
 
@@ -69,6 +73,8 @@ Hence $|XH| = |XY|$. $\blacksquare$
 
 ### Problem 3
 
+[Concepts and methods](2009-methods.md#problem-3)
+
 *Proposed by Bernd Kreussler.*
 
 Find all positive integers $n$ for which $n^8 + n + 1$ is a prime number.
@@ -99,6 +105,8 @@ This gives $f(x) = x^8 + x + 1 = (x^2 + x + 1)\bigl(x^2(x^3 + 1)(x - 1) + 1\bigr
 If $n \ge 2$, we have $n^2 + n + 1 \ge 7$ and $n^2(n^3 + 1)(n - 1) + 1 \ge 37$, hence $f(n)$ is not a prime number if $n \ge 2$. As $f(1) = 3$ is a prime number, we conclude that $n = 1$ is the only positive integer for which $n^8 + n + 1$ is a prime number.
 
 ### Problem 4
+
+[Concepts and methods](2009-methods.md#problem-4)
 
 *Proposed by Donal Hurley.*
 
@@ -218,6 +226,8 @@ Thus, if $n = 2^k$ then $x_{i,n} = 1$ for all $i$.
 
 ### Problem 5
 
+[Concepts and methods](2009-methods.md#problem-5)
+
 *Proposed by Finbarr Holland.*
 
 Suppose $a, b, c$ are real numbers such that $a + b + c = 0$ and $a^2 + b^2 + c^2 = 1$. Prove that
@@ -328,6 +338,8 @@ with equality if and only if 0 is either a local max or a local min, in which ca
 
 ### Problem 6
 
+[Concepts and methods](2009-methods.md#problem-6)
+
 *Proposed by Stephen Buckley. Paper 2, Question 1.*
 
 Let $p(x)$ be a polynomial with rational coefficients. Prove that there exists a positive integer $n$ such that the polynomial $q(x)$ defined by
@@ -343,6 +355,8 @@ has integer coefficients.
 Each term in $p(x)$ is of the form $a_ix^i$, where $a_i$ is rational. Expanding $a_ix^i - a_i(x + k)^i$, we see that $k$ is a factor in all terms. Thus it suffices to pick $k$ (the $n$ of the problem) to equal the LCM of the denominators of the numbers $a_i$.
 
 ### Problem 7
+
+[Concepts and methods](2009-methods.md#problem-7)
 
 *Proposed by Marius Ghergu. Paper 2, Question 2.*
 
@@ -368,6 +382,8 @@ Let $n \ge 1$. Then, one of the numbers $n$ or $n + 1$ is divisible by 2, so $2 
 
 ### Problem 8
 
+[Concepts and methods](2009-methods.md#problem-8)
+
 *Proposed by Bernd Kreussler. Paper 2, Question 3.*
 
 Find all pairs $(a, b)$ of positive integers, such that $(ab)^2 - 4(a + b)$ is the square of an integer.
@@ -390,6 +406,8 @@ A simple calculation verifies that the five pairs $(1, 5), (5, 1), (2, 2), (2, 3
 
 ### Problem 9
 
+[Concepts and methods](2009-methods.md#problem-9)
+
 *Proposed by Tom Laffey. Paper 2, Question 4.*
 
 At a strange party, each person knew exactly 22 others.
@@ -411,6 +429,8 @@ $$
 Fix $i$. We count the number of distinct pairs $(j, k)$ such that $j \in S_i$ and $k \in S_j$. There are $22^2 = 484$ such pairs in all. There are 22 such pairs with $k = i$. Suppose $k \ne i$. Then $P_k$ is one of the $n - 22 - 1$ people different from $P_i$ that $P_i$ does not know and there are 6 corresponding $j$ for which we must include $(j, k)$ in our count. Hence $484 = 22 + 6(n - 23)$ and $n = 100$.
 
 ### Problem 10
+
+[Concepts and methods](2009-methods.md#problem-10)
 
 *Proposed by Jim Leahy. Paper 2, Question 5.*
 

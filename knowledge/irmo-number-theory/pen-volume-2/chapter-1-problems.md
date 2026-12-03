@@ -12,7 +12,7 @@ $$
 mf(n) + nf(m) = (m+n)f(m^2+n^2). \tag{1.1}
 $$
 
-Alexander Remorov (Canada) · Solutions: [2.1 Three Ways to Attack a Functional Equation](chapter-2-articles/2-01-three-ways-to-attack-a-functional-equation.md)
+Alexander Remorov (Canada) · Solutions: [2.1 Three Ways to Attack a Functional Equation](chapter-2-articles/2-01-three-ways-to-attack-a-functional-equation.md) · [Concepts and methods](chapter-2-articles/methods.md#2-1-three-ways-to-attack-a-functional-equation)
 
 ## Problem 1.0.2 (PEN I10)
 
@@ -22,7 +22,7 @@ $$
 \sum_{k=1}^{p-1} \left\lfloor \frac{k^3}{p} \right\rfloor = \frac{(p+1)(p-1)(p-2)}{4}. \tag{1.2}
 $$
 
-Cosmin Pohoata (Romania) · Solutions: [2.2 A Generalization of an Identity](chapter-2-articles/2-02-a-generalization-of-an-identity.md)
+Cosmin Pohoata (Romania) · Solutions: [2.2 A Generalization of an Identity](chapter-2-articles/2-02-a-generalization-of-an-identity.md) · [Concepts and methods](chapter-2-articles/methods.md#2-2-a-generalization-of-an-identity)
 
 ## Problem 1.0.3 (PEN A14, A71)
 
@@ -40,7 +40,7 @@ $$
 
 is an integer.
 
-Daniel Kohen (Argentina) · Solutions: [2.3 Minimum prime divisors](chapter-2-articles/2-03-minimum-prime-divisors.md)
+Daniel Kohen (Argentina) · Solutions: [2.3 Minimum prime divisors](chapter-2-articles/2-03-minimum-prime-divisors.md) · [Concepts and methods](chapter-2-articles/methods.md#2-3-minimum-prime-divisors)
 
 ## Problem 1.0.4 (PEN N17)
 
@@ -52,7 +52,7 @@ $$
 
 are all integers. Show that $a$ and $b$ are integers.
 
-Ofir Gorodetsky (Israel) · Solutions: [2.4 Different Approaches to an Intuitive Problem](chapter-2-articles/2-04-different-approaches-to-an-intuitive-problem.md)
+Ofir Gorodetsky (Israel) · Solutions: [2.4 Different Approaches to an Intuitive Problem](chapter-2-articles/2-04-different-approaches-to-an-intuitive-problem.md) · [Concepts and methods](chapter-2-articles/methods.md#2-4-different-approaches-to-an-intuitive-problem)
 
 ## Problem 1.0.5 (PEN D5, D6)
 
@@ -70,13 +70,13 @@ $$
 
 is eventually constant.
 
-Soo-Hong Lee (Korea), Harun Siljak (Bosnia and Herzegovina), Marin Misur (Croatia) · Solutions: [2.5 Exponential Congruence Sequence](chapter-2-articles/2-05-exponential-congruence-sequence.md)
+Soo-Hong Lee (Korea), Harun Siljak (Bosnia and Herzegovina), Marin Misur (Croatia) · Solutions: [2.5 Exponential Congruence Sequence](chapter-2-articles/2-05-exponential-congruence-sequence.md) · [Concepts and methods](chapter-2-articles/methods.md#2-5-exponential-congruence-sequence)
 
 ## Problem 1.0.6 (PEN C2)
 
 The positive integers $a$ and $b$ are such that the numbers $15a + 16b$ and $16a - 15b$ are both squares of positive integers. What is the least possible value that can be taken on by the smaller of these two squares?
 
-Ho Chung Siu (Hong Kong) · Solutions: [2.6 Using Quadratic Residues](chapter-2-articles/2-06-using-quadratic-residues.md)
+Ho Chung Siu (Hong Kong) · Solutions: [2.6 Using Quadratic Residues](chapter-2-articles/2-06-using-quadratic-residues.md) · [Concepts and methods](chapter-2-articles/methods.md#2-6-using-quadratic-residues)
 
 ## Problem 1.0.7 (PEN A13)
 
@@ -88,7 +88,7 @@ $$
 
 is an integer.
 
-Cosmin Pohoata (Romania) · Solutions: [2.7 A Hidden Divisibility](chapter-2-articles/2-07-a-hidden-divisibility.md)
+Cosmin Pohoata (Romania) · Solutions: [2.7 A Hidden Divisibility](chapter-2-articles/2-07-a-hidden-divisibility.md) · [Concepts and methods](chapter-2-articles/methods.md#2-7-a-hidden-divisibility)
 
 ## Problem 1.0.8 (PEN A23, A24)
 
@@ -96,7 +96,7 @@ Cosmin Pohoata (Romania) · Solutions: [2.7 A Hidden Divisibility](chapter-2-art
 
 **A24.** Let $p > 3$ be a prime number and $k = \left\lfloor \frac{2p}{3} \right\rfloor$. Prove that $\binom{p}{1} + \binom{p}{2} + \cdots + \binom{p}{k}$ is divisible by $p^2$.
 
-Daniel Kohen (Argentina) · Solutions: [2.8 Fractions Mod p and Wolstenholme's theorem](chapter-2-articles/2-08-fractions-mod-p-and-wolstenholmes-theorem.md)
+Daniel Kohen (Argentina) · Solutions: [2.8 Fractions Mod p and Wolstenholme's theorem](chapter-2-articles/2-08-fractions-mod-p-and-wolstenholmes-theorem.md) · [Concepts and methods](chapter-2-articles/methods.md#2-8-fractions-mod-p-and-wolstenholme-s-theorem)
 
 ## Problem 1.0.9 (PEN E16)
 
@@ -106,7 +106,7 @@ $$
 \sum_{j=0}^{n} \binom{n}{j}^4.
 $$
 
-Darij Grinberg (Germany) · Solutions: [2.9 A binomial sum divisible by primes](chapter-2-articles/2-09-a-binomial-sum-divisible-by-primes.md)
+Darij Grinberg (Germany) · Solutions: [2.9 A binomial sum divisible by primes](chapter-2-articles/2-09-a-binomial-sum-divisible-by-primes.md) · [Concepts and methods](chapter-2-articles/methods.md#2-9-a-binomial-sum-divisible-by-primes)
 
 ## Problem 1.0.10 (PEN A37, A9, O51)
 
@@ -116,4 +116,4 @@ Darij Grinberg (Germany) · Solutions: [2.9 A binomial sum divisible by primes](
 
 **O51.** Prove the among $16$ consecutive integers it is always possible to find one which is relatively prime to all the rest.
 
-Harun Siljak (Bosnia and Herzegovina) · Solutions: [2.10 Sequences of Consecutive Integers](chapter-2-articles/2-10-sequences-of-consecutive-integers.md)
+Harun Siljak (Bosnia and Herzegovina) · Solutions: [2.10 Sequences of Consecutive Integers](chapter-2-articles/2-10-sequences-of-consecutive-integers.md) · [Concepts and methods](chapter-2-articles/methods.md#2-10-sequences-of-consecutive-integers)

@@ -6,10 +6,6 @@ export type KnowledgeBundle = {
 	kind: 'textbook' | 'study-guide' | 'problem-set';
 };
 
-export function isIrmo2009Problem(value: unknown): value is string {
-	return typeof value === 'string' && /^(?:[1-9]|10)$/.test(value);
-}
-
 /** Reader URL for a bundle file: `ch/2020.md` → `/classroom/id/ch/2020`, `ch/index.md` → `/classroom/id/ch`. */
 export function classroomDocumentUrl(
 	bundleId: string,

@@ -5,6 +5,9 @@
 	"scope": "Full text of both papers for each year 1988–2026 in Markdown, organised by decade and year, with diagrams, the compendium's hints and the official 2009 solutions.",
 	"kind": "problem-set",
 	"index": "index.md",
+	"studyNotes": [
+		"2000-2009/2009-methods.md"
+	],
 	"files": [
 		"index.md",
 		"1988-1999/index.md",
@@ -32,6 +35,7 @@
 		"2000-2009/2008.md",
 		"2000-2009/2009.md",
 		"2000-2009/2009-solutions.md",
+		"2000-2009/2009-methods.md",
 		"2010-2019/index.md",
 		"2010-2019/2010.md",
 		"2010-2019/2011.md",

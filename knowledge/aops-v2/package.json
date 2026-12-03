@@ -5,8 +5,12 @@
   "scope": "Full local Markdown chapters, exercises and source images.",
   "kind": "textbook",
   "index": "index.md",
+  "studyNotes": [
+    "methods.md"
+  ],
   "files": [
     "index.md",
+    "methods.md",
     "chapters/00-prove-it.md",
     "chapters/01-logarithms.md",
     "chapters/02-not-just-for-right-triangles.md",

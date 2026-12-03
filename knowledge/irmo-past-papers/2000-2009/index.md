@@ -13,4 +13,4 @@ Each year has its own page with Paper 1 and Paper 2. Problems keep the numbers p
 | [2006](2006.md) | 19th Irish Mathematical Olympiad | 6 May 2006 | 10 |
 | [2007](2007.md) | 20th Irish Mathematical Olympiad | 12 May 2007 | 10 |
 | [2008](2008.md) | 21st Irish Mathematical Olympiad | 10 May 2008 | 10 |
-| [2009](2009.md) · [solutions](2009-solutions.md) | 22nd Irish Mathematical Olympiad | 9 May 2009 | 10 |
+| [2009](2009.md) · [solutions](2009-solutions.md) · [concepts and methods](2009-methods.md) | 22nd Irish Mathematical Olympiad | 9 May 2009 | 10 |

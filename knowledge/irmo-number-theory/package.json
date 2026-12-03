@@ -5,11 +5,16 @@
   "scope": "Full text of Project PEN Volumes 1 and 2 in Markdown, organised by book, chapter and article.",
   "kind": "study-guide",
   "index": "index.md",
+  "studyNotes": [
+    "pen-volume-1/chapter-2-articles/methods.md",
+    "pen-volume-2/chapter-2-articles/methods.md"
+  ],
   "files": [
     "index.md",
     "pen-volume-1/index.md",
     "pen-volume-1/chapter-1-problems.md",
     "pen-volume-1/chapter-2-articles/index.md",
+    "pen-volume-1/chapter-2-articles/methods.md",
     "pen-volume-1/chapter-2-articles/2-01-increasing-multiplicative-functions.md",
     "pen-volume-1/chapter-2-articles/2-02-three-ways-to-reach-a-diophantine-equation.md",
     "pen-volume-1/chapter-2-articles/2-03-a-theorem-on-sum-free-subsets.md",
@@ -23,6 +28,7 @@
     "pen-volume-2/index.md",
     "pen-volume-2/chapter-1-problems.md",
     "pen-volume-2/chapter-2-articles/index.md",
+    "pen-volume-2/chapter-2-articles/methods.md",
     "pen-volume-2/chapter-2-articles/2-01-three-ways-to-attack-a-functional-equation.md",
     "pen-volume-2/chapter-2-articles/2-02-a-generalization-of-an-identity.md",
     "pen-volume-2/chapter-2-articles/2-03-minimum-prime-divisors.md",

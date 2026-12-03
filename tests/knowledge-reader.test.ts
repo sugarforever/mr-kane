@@ -9,7 +9,7 @@ import {
 	readKnowledgeDocument,
 	readKnowledgePassage,
 } from '../src/lib/server/math/knowledge';
-import { renderKnowledgeMarkdown } from '../src/lib/knowledge-markdown';
+import { lessonNoteSections, renderKnowledgeMarkdown } from '../src/lib/knowledge-markdown';
 import {
 	classroomDocumentUrl,
 	knowledgeFileForPath,
@@ -184,82 +184,77 @@ it('renders the source document and the coach entry point', async () => {
 	expect(body).toContain('method="POST"');
 });
 
-it('shows a linked IrMO 2009 guide on the bundle home and an extraction button on both source pages', async () => {
+it('reads saved IrMO 2009 methods without opening a coach and links all ten problems', async () => {
+	dir = await mkdtemp(join(tmpdir(), 'kane-reader-methods-'));
+	vi.stubEnv('MR_KANE_DATA_DIR', dir);
+	vi.stubEnv('PI_PROVIDER', '');
+	const root = '/classroom/irmo-past-papers/2000-2009';
 	const read = async (path = '') => {
 		const data = await load(at('irmo-past-papers', path));
-		return render(Reader, { props: { data, form: null } }).body;
+		return { data, body: render(Reader, { props: { data, form: null } }).body };
 	};
 	const home = await read();
-	expect(home).toContain('IrMO 2009 study guide');
-	expect(home).toContain(
-		'/classroom/irmo-past-papers/2000-2009/2009#problem-3',
-	);
-	expect(home).toContain(
-		'/classroom/irmo-past-papers/2000-2009/2009-solutions',
-	);
-	expect(home).not.toContain('action="?/extract"');
-	for (const page of ['2009', '2009-solutions']) {
-		const body = await read(`2000-2009/${page}`);
-		expect(body).toContain('Extract concepts and methods');
-		expect(body).toContain('action="?/extract"');
-		expect(body).toContain('formaction="?/extract#problem-3"');
-		const controls = [
-			...body.matchAll(
-				/id="problem-(\d+)">Problem \1<\/h3>\s*<button[^>]*name="problem" value="\1"/g,
-			),
-		];
-		expect(controls.map((match) => Number(match[1]))).toEqual([
-			1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-		]);
+	expect(home.body).toContain('IrMO 2009 study guide');
+	expect(home.body).toContain(`href="${root}/2009-methods"`);
+	expect((await read('2000-2009')).body).toContain(`href="${root}/2009-methods"`);
+	const { data, body } = await read('2000-2009/2009-methods');
+	expect(data.coachSession).toBeNull();
+	expect(data.aiConfigured).toBe(false);
+	expect(data.document.headings.filter((heading) => heading.level === 3)).toHaveLength(10);
+	expect(body).toContain('Official solution methods');
+	expect(body).toContain('Supplementary derivation');
+	const sources = await Promise.all(['2009', '2009-solutions'].map((source) => read(`2000-2009/${source}`)));
+	for (const { body: source } of sources)
+		expect(source).not.toContain('?/extract');
+	for (let problem = 1; problem <= 10; problem++) {
+		const anchor = `#problem-${problem}`;
+		expect(body).toContain(`id="problem-${problem}"`);
+		for (const { body: source } of sources)
+			expect(source).toContain(`href="${root}/2009-methods${anchor}"`);
+		expect(body).toContain(`href="${root}/2009${anchor}"`);
+		expect(body).toContain(`href="${root}/2009-solutions${anchor}"`);
 	}
-	expect(await read('2000-2009/2008')).not.toContain(
-		'Extract concepts and methods',
-	);
+	expect(await listMathSessions()).toEqual([]);
 });
 
-it('prefills a source-grounded extraction request in the existing bundle chat', async () => {
-	dir = await mkdtemp(join(tmpdir(), 'kane-reader-extract-'));
+it('renders inline notes only for the current PEN lesson and keeps the bundle session', async () => {
+	dir = await mkdtemp(join(tmpdir(), 'kane-reader-study-notes-'));
 	vi.stubEnv('MR_KANE_DATA_DIR', dir);
-	const bundle = 'irmo-past-papers';
+	const bundle = 'irmo-number-theory';
 	const session = await createMathSession({ knowledgeBundleId: bundle });
-	const post = (page: string, search: string, problem?: string) => {
-		const event = at(bundle, page, search);
-		return {
-			...event,
-			request: new Request(event.url, {
-				method: 'POST',
-				headers: { origin: event.url.origin },
-				body: new URLSearchParams(problem === undefined ? {} : { problem }),
-			}),
-		};
-	};
-	const page = '2000-2009/2009';
-	const action = `?/extract&session=${session.id}`;
-	const whole = await actions.extract(post(page, action));
-	expect(whole.prompt).toContain('#problem-<number>');
-	const scoped = await actions.extract(post(page, action, '3'));
-	expect(scoped.session.id).toBe(session.id);
-	expect(scoped.prompt).toContain('Problem 3 only');
-	expect(scoped.prompt).toContain('Official solution methods');
-	expect(scoped.prompt).toContain('Coach-derived methods');
-	expect(scoped.prompt).toContain('/2009-solutions#problem-3');
-	expect(scoped.prompt).toContain('/2009#problem-3');
-	expect(scoped.prompt).not.toContain('representative problems');
-	const data = await load(at(bundle, page, `?session=${session.id}`));
-	const { body } = render(Reader, { props: { data, form: scoped } });
-	expect(body).toContain('aria-label="Classroom coach"');
-	expect(body).toContain('id="problem-3"');
-	expect(body).toContain('Problem 3 only');
-	expect(data.coachSession?.id).toBe(session.id);
-	await expect(
-		actions.extract(post(page, '?/extract', '11')),
-	).rejects.toMatchObject({ status: 400 });
-	await expect(
-		actions.extract(post('2000-2009/2008', '?/extract')),
-	).rejects.toMatchObject({
-		status: 404,
-	});
-	expect(await listMathSessions()).toHaveLength(1);
+	const chapter = 'pen-volume-2/chapter-2-articles';
+	const data = await load(at(bundle, `${chapter}/2-03-minimum-prime-divisors`, `?session=${session.id}`));
+	const { body } = render(Reader, { props: { data, form: null } });
+	const notes = body.match(/<aside[^>]*aria-label="Study notes"[^>]*>([\s\S]*?)<\/aside>/)?.[1];
+	expect(notes ?? '').toContain('Force the order using the least prime divisor');
+	expect(notes).not.toContain('Pair complementary fractional parts');
+	expect(notes).toContain(`href="/classroom/${bundle}/${chapter}/methods?session=${session.id}#2-3-minimum-prime-divisors"`);
+	expect(body.indexOf('aria-label="Study notes"')).toBeGreaterThan(body.indexOf('id="reading-content"'));
+});
+
+it('matches individual IrMO problems and AoPS sections through their source links', async () => {
+	const paper = await load(at('irmo-past-papers', '2000-2009/2009'));
+	expect(paper.lessonNotes.map(({ sourceAnchors }) => sourceAnchors)).toEqual(
+		Array.from({ length: 10 }, (_, index) => [`problem-${index + 1}`]),
+	);
+	expect(paper.lessonNotes[2].content).toContain('integer congruences');
+	const chapter = await load(at('aops-v1', 'chapters/05-using-the-integers'));
+	expect(chapter.lessonNotes.map(({ title }) => title)).toEqual(['Work with remainders or prime factors']);
+	expect(chapter.lessonNotes[0].sourceAnchors).toContain('5-4-modular-arithmetic');
+	const home = await load(at('irmo-number-theory'));
+	expect(home.lessonNotes).toEqual([]);
+});
+
+it('matches and renders titled and reference-style links in an extracted note', () => {
+	const [note] = lessonNoteSections(
+		'[source]: lesson.md#first\n\n## Review\n\n[First][source] and [Second](lesson.md#second "Section title").',
+		'notes/methods.md',
+		'notes/lesson.md',
+	);
+	expect(note.sourceAnchors).toEqual(['first', 'second']);
+	const html = renderKnowledgeMarkdown(note.content, 'bundle', note.file, ['notes/lesson.md'], 'session');
+	expect(html).toContain('href="/classroom/bundle/notes/lesson?session=session#first"');
+	expect(html).toContain('href="/classroom/bundle/notes/lesson?session=session#second" title="Section title"');
 });
 
 it('redirects legacy reader URLs for registered files and preserves the session', async () => {

@@ -16,3 +16,5 @@ In the app use `knowledge_bundles`, `knowledge_read`, and `knowledge_image`. Rea
 - [IrMO Past Papers](irmo-past-papers/index.md): every Irish Mathematical Olympiad paper 1988–2026, by decade and year, with diagrams.
 
 Adding a package requires a unique folder/id and manifest with a Markdown index and an explicit Markdown file list. The application discovers manifests without a hardcoded UI catalog. Register only trusted, reviewed local content. The image reader accepts PNGs in `assets/` or `assets/figures/`.
+
+To show reference material beside a lesson, register its Markdown path in both `studyNotes` and `files`. Use a heading for each note and link to the lesson from that section. Link to a specific heading when the note applies to one problem or subsection of a longer lesson.

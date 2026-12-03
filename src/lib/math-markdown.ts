@@ -12,7 +12,7 @@ function escape(s: string) {
 function safeLink(href: string) {
 	return (
 		/^https?:\/\//i.test(href) ||
-		/^\/classroom\/[a-z0-9-]+(?:\/[\w.%-]+)*(?:\?[\w=&%-]+)?(?:#[\w-]+)?$/.test(
+		/^\/classroom\/[a-z0-9-]+(?:\/[\w.%-]+)*(?:\?[\w=&%-]+)?(?:#(?:[\w-]|%[a-fA-F0-9]{2})+)?$/.test(
 			href,
 		) ||
 		/^#[a-zA-Z0-9_-]+$/.test(href) ||
@@ -23,8 +23,7 @@ type MarkdownOptions = {
 	headingIds?: string[];
 	sourceDetails?: boolean;
 	classroomSession?: { bundleId: string; sessionId: string };
-	/** App-authored markup to place beside a heading. */
-	trustedHeadingAction?: (id: string, depth: number) => string | undefined;
+	resolveResource?: (href: string) => string;
 };
 function markdown(options: MarkdownOptions = {}) {
 	let headingIndex = 0;
@@ -46,14 +45,11 @@ function markdown(options: MarkdownOptions = {}) {
 			},
 			heading({ tokens, depth }) {
 				const id = options.headingIds?.[headingIndex++];
-				const heading = `<h${depth}${id ? ` id="${escape(id)}"` : ''}>${this.parser.parseInline(tokens)}</h${depth}>`;
-				const action = id && options.trustedHeadingAction?.(id, depth);
-				return action
-					? `<div class="knowledge-heading-row">${heading}${action}</div>\n`
-					: `${heading}\n`;
+				return `<h${depth}${id ? ` id="${escape(id)}"` : ''}>${this.parser.parseInline(tokens)}</h${depth}>\n`;
 			},
-			link({ href, tokens }) {
+			link({ href, title, tokens }) {
 				const label = this.parser.parseInline(tokens);
+				href = options.resolveResource?.(href) ?? href;
 				if (!safeLink(href)) return label;
 				const session = options.classroomSession;
 				if (session && href.startsWith('/classroom/')) {
@@ -67,9 +63,10 @@ function markdown(options: MarkdownOptions = {}) {
 						href = url.pathname + url.search + url.hash;
 					}
 				}
-				return `<a href="${escape(href)}"${/^https?:\/\//i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${label}</a>`;
+				return `<a href="${escape(href)}"${title ? ` title="${escape(title)}"` : ''}${/^https?:\/\//i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${label}</a>`;
 			},
 			image({ href, text }) {
+				href = options.resolveResource?.(href) ?? href;
 				return /^\/api\/math\/(?:library|knowledge)\/[\w/-]+\.png$/.test(href)
 					? `<img src="${escape(href)}" alt="${escape(text)}" loading="lazy" />`
 					: escape(text);

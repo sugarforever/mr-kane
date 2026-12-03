@@ -1,23 +1,6 @@
-import { lexer, type Tokens } from 'marked';
+import { lexer, walkTokens, type Token, type Tokens } from 'marked';
 import { renderMathMarkdown } from './math-markdown';
-import { classroomDocumentUrl, isIrmo2009Problem } from './knowledge';
-
-export const knowledgeExtractionFormId = 'knowledge-extraction';
-
-function problemExtractionButton(
-	id: string,
-	depth: number,
-	buttonClass: string,
-	sessionId?: string | null,
-) {
-	if (depth !== 3 || !id.startsWith('problem-')) return;
-	const problem = id.slice('problem-'.length);
-	if (!isIrmo2009Problem(problem)) return;
-	const session = sessionId
-		? `&amp;${new URLSearchParams({ session: sessionId })}`
-		: '';
-	return `<button type="submit" class="${buttonClass}" data-slot="button" form="${knowledgeExtractionFormId}" name="problem" value="${problem}" formaction="?/extract${session}#${id}" aria-label="Extract concepts and methods for Problem ${problem}">Extract concepts and methods</button>`;
-}
+import { classroomDocumentUrl } from './knowledge';
 
 export function knowledgeHeadings(content: string) {
 	const seen = new Map<string, number>();
@@ -38,43 +21,94 @@ export function knowledgeHeadings(content: string) {
 			};
 		});
 }
+
+function bundleLink(href: string, file: string) {
+	try {
+		const target = new URL(href, `https://bundle.local/${file}`);
+		if (target.origin === 'https://bundle.local')
+			return {
+				path: decodeURIComponent(target.pathname.slice(1)),
+				hash: target.hash,
+				fragment: decodeURIComponent(target.hash.slice(1)),
+			};
+	} catch {
+		// An invalid link cannot refer to a bundle document.
+	}
+}
+
+export function lessonNoteSections(
+	content: string,
+	noteFile: string,
+	sourceFile: string,
+) {
+	const headings = knowledgeHeadings(content);
+	const documentTokens = lexer(content);
+	const definitions: string[] = [];
+	walkTokens(documentTokens, (token) => {
+		if (token.type === 'def') definitions.push(token.raw.trim());
+	});
+	let headingIndex = 0;
+	let section:
+		{ heading: (typeof headings)[number]; tokens: Token[] } | undefined;
+	const sections: NonNullable<typeof section>[] = [];
+	for (const token of documentTokens) {
+		if (token.type === 'heading') {
+			const heading = headings[headingIndex++];
+			section = heading.level > 1 ? { heading, tokens: [] } : undefined;
+			if (section) sections.push(section);
+		} else if (token.type !== 'def') {
+			section?.tokens.push(token);
+		}
+	}
+	return sections.flatMap(({ heading, tokens }) => {
+		const anchors = new Set<string>();
+		walkTokens(tokens, (token) => {
+			if (token.type !== 'link') return;
+			const target = bundleLink(token.href, noteFile);
+			if (target?.path === sourceFile) anchors.add(target.fragment);
+		});
+		return anchors.size
+			? [
+					{
+						file: noteFile,
+						id: heading.id,
+						title: heading.title,
+						sourceAnchors: [...anchors],
+						content: [
+							tokens
+								.map((token) => token.raw)
+								.join('')
+								.trim(),
+							definitions.join('\n\n'),
+						]
+							.filter(Boolean)
+							.join('\n\n'),
+					},
+				]
+			: [];
+	});
+}
+
 export function renderKnowledgeMarkdown(
 	content: string,
 	bundleId: string,
 	file: string,
 	files: string[],
 	sessionId?: string | null,
-	problemButtonClass?: string,
 ) {
-	const linked = content.replace(/\]\(([^)]+)\)/g, (match, href: string) => {
-		if (/^(?:https?:|#)/i.test(href)) return match;
-		let target: URL, path: string;
-		try {
-			target = new URL(href, `https://bundle.local/${file}`);
-			path = decodeURIComponent(target.pathname.slice(1));
-		} catch {
-			return match;
-		}
-		if (target.origin !== 'https://bundle.local') return match;
-		if (files.includes(path))
-			return `](${classroomDocumentUrl(bundleId, path, sessionId)}${target.hash})`;
-		if (/^assets\/(?:figures\/)?[a-zA-Z0-9-]+\.png$/.test(path))
-			return `](/api/math/knowledge/${bundleId}/${path})`;
-		return match;
-	});
-	return renderMathMarkdown(linked, {
+	return renderMathMarkdown(content, {
 		headingIds: knowledgeHeadings(content).map((h) => h.id),
 		sourceDetails: true,
-		trustedHeadingAction: problemButtonClass
-			? (id, depth) =>
-					problemExtractionButton(
-						id,
-						depth,
-						problemButtonClass
-							.replaceAll('&', '&amp;')
-							.replaceAll('"', '&quot;'),
-						sessionId,
-					)
-			: undefined,
+		resolveResource(href) {
+			if (href.startsWith('#')) return href;
+			const target = bundleLink(href, file);
+			if (!target) return href;
+			const { path } = target;
+			if (files.includes(path))
+				return classroomDocumentUrl(bundleId, path, sessionId) + target.hash;
+			if (/^assets\/(?:figures\/)?[a-zA-Z0-9-]+\.png$/.test(path))
+				return `/api/math/knowledge/${bundleId}/${path}`;
+			return href;
+		},
 	});
 }

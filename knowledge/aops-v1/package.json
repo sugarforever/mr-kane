@@ -5,8 +5,12 @@
   "scope": "Full local Markdown chapters, exercises and source images.",
   "kind": "textbook",
   "index": "index.md",
+  "studyNotes": [
+    "methods.md"
+  ],
   "files": [
     "index.md",
+    "methods.md",
     "chapters/01-exponents-and-logarithms.md",
     "chapters/02-complex-numbers.md",
     "chapters/03-linear-equations.md",
