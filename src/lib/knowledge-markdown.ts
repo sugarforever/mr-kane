@@ -42,16 +42,21 @@ export function lessonNoteSections(
 	sourceFile: string,
 ) {
 	const headings = knowledgeHeadings(content);
+	const documentTokens = lexer(content);
+	const definitions: string[] = [];
+	walkTokens(documentTokens, (token) => {
+		if (token.type === 'def') definitions.push(token.raw.trim());
+	});
 	let headingIndex = 0;
 	let section:
 		{ heading: (typeof headings)[number]; tokens: Token[] } | undefined;
 	const sections: NonNullable<typeof section>[] = [];
-	for (const token of lexer(content)) {
+	for (const token of documentTokens) {
 		if (token.type === 'heading') {
 			const heading = headings[headingIndex++];
 			section = heading.level > 1 ? { heading, tokens: [] } : undefined;
 			if (section) sections.push(section);
-		} else {
+		} else if (token.type !== 'def') {
 			section?.tokens.push(token);
 		}
 	}
@@ -69,10 +74,15 @@ export function lessonNoteSections(
 						id: heading.id,
 						title: heading.title,
 						sourceAnchors: [...anchors],
-						content: tokens
-							.map((token) => token.raw)
-							.join('')
-							.trim(),
+						content: [
+							tokens
+								.map((token) => token.raw)
+								.join('')
+								.trim(),
+							definitions.join('\n\n'),
+						]
+							.filter(Boolean)
+							.join('\n\n'),
 					},
 				]
 			: [];
@@ -86,19 +96,19 @@ export function renderKnowledgeMarkdown(
 	files: string[],
 	sessionId?: string | null,
 ) {
-	const linked = content.replace(/\]\(([^)]+)\)/g, (match, href: string) => {
-		if (/^(?:https?:|#)/i.test(href)) return match;
-		const target = bundleLink(href, file);
-		if (!target) return match;
-		const { path } = target;
-		if (files.includes(path))
-			return `](${classroomDocumentUrl(bundleId, path, sessionId)}${target.hash})`;
-		if (/^assets\/(?:figures\/)?[a-zA-Z0-9-]+\.png$/.test(path))
-			return `](/api/math/knowledge/${bundleId}/${path})`;
-		return match;
-	});
-	return renderMathMarkdown(linked, {
+	return renderMathMarkdown(content, {
 		headingIds: knowledgeHeadings(content).map((h) => h.id),
 		sourceDetails: true,
+		resolveResource(href) {
+			if (href.startsWith('#')) return href;
+			const target = bundleLink(href, file);
+			if (!target) return href;
+			const { path } = target;
+			if (files.includes(path))
+				return classroomDocumentUrl(bundleId, path, sessionId) + target.hash;
+			if (/^assets\/(?:figures\/)?[a-zA-Z0-9-]+\.png$/.test(path))
+				return `/api/math/knowledge/${bundleId}/${path}`;
+			return href;
+		},
 	});
 }

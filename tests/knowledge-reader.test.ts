@@ -9,7 +9,7 @@ import {
 	readKnowledgeDocument,
 	readKnowledgePassage,
 } from '../src/lib/server/math/knowledge';
-import { renderKnowledgeMarkdown } from '../src/lib/knowledge-markdown';
+import { lessonNoteSections, renderKnowledgeMarkdown } from '../src/lib/knowledge-markdown';
 import {
 	classroomDocumentUrl,
 	knowledgeFileForPath,
@@ -243,6 +243,18 @@ it('matches individual IrMO problems and AoPS sections through their source link
 	expect(chapter.lessonNotes[0].sourceAnchors).toContain('5-4-modular-arithmetic');
 	const home = await load(at('irmo-number-theory'));
 	expect(home.lessonNotes).toEqual([]);
+});
+
+it('matches and renders titled and reference-style links in an extracted note', () => {
+	const [note] = lessonNoteSections(
+		'[source]: lesson.md#first\n\n## Review\n\n[First][source] and [Second](lesson.md#second "Section title").',
+		'notes/methods.md',
+		'notes/lesson.md',
+	);
+	expect(note.sourceAnchors).toEqual(['first', 'second']);
+	const html = renderKnowledgeMarkdown(note.content, 'bundle', note.file, ['notes/lesson.md'], 'session');
+	expect(html).toContain('href="/classroom/bundle/notes/lesson?session=session#first"');
+	expect(html).toContain('href="/classroom/bundle/notes/lesson?session=session#second" title="Section title"');
 });
 
 it('redirects legacy reader URLs for registered files and preserves the session', async () => {

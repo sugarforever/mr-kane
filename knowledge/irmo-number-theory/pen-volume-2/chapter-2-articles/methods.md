@@ -30,8 +30,7 @@ Each section summarizes the methods in its Project PEN article and gives a cue f
 
 [Problem set](../chapter-1-problems.md#problem-1-0-4-pen-n17) · [Project PEN solution article](2-04-different-approaches-to-an-intuitive-problem.md)
 
-**Article methods — Recover rational bases, then expose a denominator.** From \(a-b
-e0\) and \(a^2-b^2\), recover \(a+b\) and hence rational \(a,b\). If a denominator remains, compare the power of a prime in the numerator of \(a^n-b^n\) with the increasing power required by the denominator. One proof uses lifting the exponent, with separate conditions at \(2\).
+**Article methods — Recover rational bases, then expose a denominator.** From \(a-b\ne0\) and \(a^2-b^2\), recover \(a+b\) and hence rational \(a,b\). If a denominator remains, compare the power of a prime in the numerator of \(a^n-b^n\) with the increasing power required by the denominator. One proof uses lifting the exponent, with separate conditions at \(2\).
 
 **When to use it.** When all power differences are integral, start with the low powers to recover the bases and use higher powers to amplify any denominator.
 

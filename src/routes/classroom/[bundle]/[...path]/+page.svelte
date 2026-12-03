@@ -14,6 +14,7 @@
 		ArrowLeft,
 		ChevronLeft,
 		ChevronRight,
+		X,
 	} from '@lucide/svelte';
 	import { knowledgeTree, type KnowledgeNode } from '$lib/knowledge-tree';
 	import { renderKnowledgeMarkdown } from '$lib/knowledge-markdown';
@@ -143,15 +144,24 @@
 		),
 	);
 	let activeAnchor = $state('');
-	const noteAnchors = $derived(
-		data.document.headings
-			.map(({ id }) => id)
-			.filter((id) =>
-				data.lessonNotes.some((note) => note.sourceAnchors.includes(id)),
-			),
-	);
+	let mobileNotesOpen = $state(false);
+	let notesPanel = $state<HTMLElement>();
+	let explicitScrollPosition: number | undefined;
+	const scopedHeadings = $derived.by(() => {
+		const linked = new Set(
+			data.lessonNotes.flatMap((note) => note.sourceAnchors),
+		);
+		const depths = new Set(
+			data.document.headings
+				.filter(({ id }) => linked.has(id))
+				.map(({ level }) => level),
+		);
+		return data.document.headings.filter(({ level }) => depths.has(level));
+	});
 	const selectedAnchor = $derived(
-		noteAnchors.includes(activeAnchor) ? activeAnchor : (noteAnchors[0] ?? ''),
+		scopedHeadings.some(({ id }) => id === activeAnchor)
+			? activeAnchor
+			: (scopedHeadings[0]?.id ?? ''),
 	);
 	const lessonNotes = $derived(
 		data.lessonNotes.filter(
@@ -161,22 +171,44 @@
 		),
 	);
 	function followReading() {
-		if (!noteAnchors.length) return;
-		let anchor = noteAnchors[0];
-		for (const id of noteAnchors) {
+		if (!scopedHeadings.length || explicitScrollPosition === window.scrollY)
+			return;
+		explicitScrollPosition = undefined;
+		const atEnd =
+			window.scrollY > 0 &&
+			window.scrollY + window.innerHeight >=
+				document.documentElement.scrollHeight - 2;
+		const threshold = atEnd ? window.innerHeight : 160;
+		let anchor = scopedHeadings[0].id;
+		for (const { id } of scopedHeadings) {
 			const heading = document.getElementById(id);
-			if (heading && heading.getBoundingClientRect().top <= 160) anchor = id;
+			if (heading && heading.getBoundingClientRect().top < threshold)
+				anchor = id;
 		}
 		activeAnchor = anchor;
 	}
+	$effect(() => {
+		if (lessonNotes.length && notesPanel) notesPanel.scrollTop = 0;
+	});
+
+	async function toggleMobileNotes(open: boolean) {
+		mobileNotesOpen = open;
+		await tick();
+		document
+			.getElementById(open ? 'lesson-notes-heading' : 'mobile-notes-toggle')
+			?.focus({ preventScroll: true });
+	}
 	function followAnchor() {
-		const match = noteAnchors.find(
-			(id) =>
+		const match = scopedHeadings.find(
+			({ id }) =>
 				location.hash === `#${id}` ||
 				location.hash === `#${encodeURIComponent(id)}`,
 		);
-		if (match) activeAnchor = match;
-		else followReading();
+		explicitScrollPosition = undefined;
+		if (match) {
+			activeAnchor = match.id;
+			explicitScrollPosition = window.scrollY;
+		} else followReading();
 	}
 	afterNavigate(() => {
 		void tick().then(followAnchor);
@@ -193,7 +225,14 @@
 	}
 </script>
 
-<svelte:window onscroll={followReading} onhashchange={followAnchor} />
+<svelte:window
+	onscroll={followReading}
+	onhashchange={followAnchor}
+	onkeydown={(event) => {
+		if (event.key === 'Escape' && mobileNotesOpen && !coachOpen)
+			void toggleMobileNotes(false);
+	}}
+/>
 
 {#snippet sectionLinks(file: string)}
 	{#if file === data.document.file && sections.length}
@@ -266,7 +305,7 @@
 					><MessageCircle class="size-4" />Chat with coach</Button
 				>
 			</form>
-			{#if coachOpen && lessonNotes.length}
+			{#if coachOpen && data.lessonNotes.length}
 				<Button variant="ghost" onclick={() => (coachOpen = false)}>
 					<NotebookText class="size-4" />Study notes
 				</Button>
@@ -276,8 +315,7 @@
 	</div>
 	<div
 		class="reading-layout"
-		class:with-side-panel={coachOpen || lessonNotes.length > 0}
-		class:with-notes={!coachOpen && lessonNotes.length > 0}
+		class:with-side-panel={coachOpen || data.lessonNotes.length > 0}
 	>
 		<aside class="contents-panel">
 			<details open>
@@ -315,9 +353,35 @@
 			{/if}
 			<footer>{data.contents.attribution}</footer>
 		</main>
-		{#if lessonNotes.length && !coachOpen}
-			<aside class="lesson-notes" aria-label="Study notes">
-				<h2><NotebookText class="size-4" aria-hidden="true" />Study notes</h2>
+		{#if data.lessonNotes.length && !coachOpen}
+			<Button
+				id="mobile-notes-toggle"
+				class="mobile-notes-toggle"
+				aria-controls="lesson-notes"
+				aria-expanded={mobileNotesOpen}
+				onclick={() => toggleMobileNotes(!mobileNotesOpen)}
+				><NotebookText class="size-4" />Study notes</Button
+			>
+			<aside
+				id="lesson-notes"
+				class="lesson-notes"
+				class:mobile-open={mobileNotesOpen}
+				aria-label="Study notes"
+				bind:this={notesPanel}
+			>
+				<div class="lesson-notes-heading">
+					<h2 id="lesson-notes-heading" tabindex="-1">
+						<NotebookText class="size-4" aria-hidden="true" />Study notes
+					</h2>
+					<Button
+						size="icon"
+						variant="ghost"
+						class="mobile-notes-close"
+						aria-label="Close study notes"
+						onclick={() => toggleMobileNotes(false)}
+						><X class="size-4" /></Button
+					>
+				</div>
 				{#each lessonNotes as note (`${note.file}#${note.id}`)}
 					<section>
 						<h3>{note.title}</h3>
@@ -335,6 +399,8 @@
 							href={`${documentUrl(note.file)}#${note.id}`}>Open full notes</a
 						>
 					</section>
+				{:else}
+					<p class="no-lesson-notes">No notes for this section.</p>
 				{/each}
 			</aside>
 		{/if}
@@ -467,13 +533,23 @@
 		border-left: 1px solid var(--separator);
 		padding: 1.25rem 1rem;
 	}
-	.lesson-notes > h2 {
+	.lesson-notes-heading,
+	.lesson-notes-heading h2 {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
+	}
+	.lesson-notes-heading {
+		justify-content: space-between;
+		margin-bottom: 0.8rem;
+	}
+	.lesson-notes-heading h2 {
 		font-size: 0.85rem;
 		font-weight: 650;
-		margin-bottom: 0.8rem;
+	}
+	.reading-layout :global(.mobile-notes-toggle),
+	.lesson-notes :global(.mobile-notes-close) {
+		display: none;
 	}
 	.lesson-notes section {
 		padding: 0.85rem 0;
@@ -487,6 +563,10 @@
 	.note-prose {
 		font-size: 0.875rem;
 		line-height: 1.65;
+	}
+	.no-lesson-notes {
+		font-size: 0.875rem;
+		color: var(--muted-foreground);
 	}
 	.full-notes-link {
 		display: inline-flex;
@@ -505,20 +585,27 @@
 		}
 	}
 	@media (max-width: 959px) {
-		.reading-layout.with-notes {
-			grid-template-columns: minmax(0, 1fr);
+		.reading-layout :global(.mobile-notes-toggle) {
+			display: inline-flex;
+			position: fixed;
+			z-index: 20;
+			inset: auto 0.75rem max(0.75rem, env(safe-area-inset-bottom)) auto;
 		}
-		.with-notes .contents-panel {
-			position: static;
-			max-height: 12rem;
-			border-right: 0;
-			border-bottom: 1px solid var(--separator);
+		.lesson-notes:not(.mobile-open) {
+			display: none;
 		}
-		.lesson-notes {
-			grid-row: 2;
-			border-left: 0;
-			border-bottom: 1px solid var(--separator);
-			max-height: min(48dvh, 26rem);
+		.lesson-notes :global(.mobile-notes-close) {
+			display: inline-flex;
+		}
+		.lesson-notes.mobile-open {
+			position: fixed;
+			z-index: 21;
+			inset: auto 0.5rem max(4rem, calc(env(safe-area-inset-bottom) + 3.25rem))
+				auto;
+			width: min(27rem, calc(100vw - 1rem));
+			max-height: min(60dvh, 32rem);
+			border: 1px solid var(--border);
+			border-radius: 0.8rem;
 			overflow: auto;
 		}
 	}
